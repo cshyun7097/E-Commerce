@@ -1,5 +1,6 @@
 package study.seunghyun.ecommerce.domain.member.service;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -38,7 +39,7 @@ class AuthServiceImplTest {
     RefreshTokenRepository repository = mock(RefreshTokenRepository.class);
     MemberRepository memberRepository = mock(MemberRepository.class);
     AuthServiceImpl service = new AuthServiceImpl(authenticationManager, userDetailsService, jwtTokenProvider,
-            repository, memberRepository, Duration.ofDays(14));
+            repository, memberRepository, mock(EntityManager.class), Duration.ofDays(14));
     LoginRequest loginRequest = LoginRequest.builder().loginId("hong123").password("password1").build();
 
     RefreshToken refreshToken(String token, Instant expiresAt) {

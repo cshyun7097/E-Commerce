@@ -1,5 +1,6 @@
 package study.seunghyun.ecommerce.domain.member.controller;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -35,6 +36,7 @@ class MemberControllerSecurityTest {
     @MockitoBean UserDetailsService userDetailsService;
     @MockitoBean RefreshTokenRepository refreshTokenRepository;
     @MockitoBean MemberRepository memberRepository;
+    @MockitoBean EntityManager entityManager;
 
     @Test
     void 로그인하지_않으면_수정과_탈퇴는_401() throws Exception {
@@ -108,6 +110,16 @@ class MemberControllerSecurityTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"currentPassword\":\"password1\",\"address\":\"   \"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("address: 주소를 입력해주세요."));
+    }
+
+    @Test
+    void 주소는_여러_줄로_수정할_수_있다() throws Exception {
+        mvc.perform(patch("/api/members/me").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"currentPassword\":\"password1\",\"address\":\"서울시\\n강남구\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(patch("/api/members/me").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"currentPassword\":\"password1\",\"address\":\" \\n \"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

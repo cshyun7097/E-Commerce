@@ -24,6 +24,7 @@ public class StoreServiceImpl implements StoreService {
 
     private final StoreRepository storeRepository;
     private final MemberRepository memberRepository;
+    private final StoreAccess storeAccess;
 
     // SELLER 권한 검사는 SecurityConfig에서 처리. 여기서는 탈퇴 여부만 확인 (탈퇴 후에도 액세스 토큰은 만료 전까지 유효)
     @Override
@@ -42,15 +43,7 @@ public class StoreServiceImpl implements StoreService {
 
     @Override
     public StoreResponse delete(String loginId, Long storeId) {
-        Store store = storeRepository.findById(storeId)
-                .filter(Store::isActive)
-                .orElseThrow(() -> new BusinessException(ErrorCode.STORE_NOT_FOUND));
-        if (!store.isOwnedBy(loginId)) {
-            throw new BusinessException(ErrorCode.NOT_STORE_OWNER);
-        }
-        if (!store.getMember().isActive()) {
-            throw new BusinessException(ErrorCode.ALREADY_WITHDRAWN);
-        }
+        Store store = storeAccess.requireActiveOwnedStore(loginId, storeId);
         store.deactivate();
         return StoreResponse.from(store);
     }

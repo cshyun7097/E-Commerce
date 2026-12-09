@@ -1,5 +1,7 @@
 package study.seunghyun.ecommerce.domain.member.service;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -39,17 +41,19 @@ public class AuthServiceImpl implements AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final RefreshTokenRepository refreshTokenRepository;
     private final MemberRepository memberRepository;
+    private final EntityManager entityManager;
     private final Duration refreshExpiration;
 
     public AuthServiceImpl(AuthenticationManager authenticationManager, UserDetailsService userDetailsService,
                            JwtTokenProvider jwtTokenProvider, RefreshTokenRepository refreshTokenRepository,
-                           MemberRepository memberRepository,
+                           MemberRepository memberRepository, EntityManager entityManager,
                            @Value("${jwt.refresh-expiration}") Duration refreshExpiration) {
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
         this.jwtTokenProvider = jwtTokenProvider;
         this.refreshTokenRepository = refreshTokenRepository;
         this.memberRepository = memberRepository;
+        this.entityManager = entityManager;
         this.refreshExpiration = refreshExpiration;
     }
 
@@ -62,7 +66,11 @@ public class AuthServiceImpl implements AuthService {
             authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(request.loginId(), request.password()));
         } catch (BadCredentialsException e) {
-            memberRepository.findByLoginId(request.loginId()).ifPresent(Member::loginFailed);
+            // 인증 중 읽어둔 회원은 오래된 값일 수 있어 행을 잠그고 다시 읽음 (동시 실패 요청의 횟수 유실 방지)
+            memberRepository.findByLoginId(request.loginId()).ifPresent(member -> {
+                entityManager.refresh(member, LockModeType.PESSIMISTIC_WRITE);
+                member.loginFailed();
+            });
             throw e;
         }
         memberRepository.findByLoginId(request.loginId()).ifPresent(Member::loginSucceeded);

@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Size;
 public record MemberUpdateRequest(
         @NotBlank String currentPassword,
         @Pattern(regexp = "^01\\d-?\\d{3,4}-?\\d{4}$", message = "전화번호 형식이 올바르지 않습니다.") String phoneNumber,
-        @Size(max = 255) @Pattern(regexp = ".*\\S.*", message = "주소를 입력해주세요.") String address,
+        @Size(max = 255) @Pattern(regexp = "(?s).*\\S.*", message = "주소를 입력해주세요.") String address,
         @Size(min = 8, max = 20, message = "비밀번호는 8~20자여야 합니다.") String newPassword
 ) {
 }

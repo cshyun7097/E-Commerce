@@ -29,7 +29,7 @@ class StoreServiceImplTest {
 
     StoreRepository storeRepository = mock(StoreRepository.class);
     MemberRepository memberRepository = mock(MemberRepository.class);
-    StoreServiceImpl service = new StoreServiceImpl(storeRepository, memberRepository);
+    StoreServiceImpl service = new StoreServiceImpl(storeRepository, memberRepository, new StoreAccess(storeRepository));
 
     Member seller = Member.builder().name("판매자").phoneNumber("01012345678").address("서울")
             .loginId("seller1").password("x").role(Role.SELLER).build();
