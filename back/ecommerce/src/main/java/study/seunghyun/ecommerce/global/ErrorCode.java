@@ -19,8 +19,11 @@ public enum ErrorCode {
     MEMBER_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 회원입니다."),
     STORE_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 상점입니다."),
     PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 상품입니다."),
+    PRODUCT_DETAIL_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 상품 상세정보입니다."),
     DUPLICATE_LOGIN_ID(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다."),
     DUPLICATE_PRODUCT_CODE(HttpStatus.CONFLICT, "이미 사용 중인 상품코드입니다."),
+    DUPLICATE_PRODUCT_SIZE(HttpStatus.CONFLICT, "이미 등록된 사이즈입니다."),
+    PRODUCT_DETAIL_VERSION_CONFLICT(HttpStatus.CONFLICT, "상품 상세정보가 변경되었습니다. 최신 정보를 확인해 주세요."),
     PRODUCT_VERSION_CONFLICT(HttpStatus.CONFLICT, "상품이 변경되었습니다. 최신 정보를 확인해 주세요."),
     ALREADY_WITHDRAWN(HttpStatus.CONFLICT, "탈퇴한 회원입니다."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다.");

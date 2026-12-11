@@ -26,6 +26,7 @@ public class ProductServiceImpl implements ProductService {
 
     private final ProductRepository productRepository;
     private final StoreAccess storeAccess;
+    private final ProductAccess productAccess;
 
     @Override
     public ProductResponse create(String loginId, Long storeId, ProductRequest request) {
@@ -50,12 +51,12 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional(readOnly = true)
     public ProductResponse get(String loginId, Long storeId, Long productId) {
-        return ProductResponse.from(getOwnedProduct(loginId, storeId, productId));
+        return ProductResponse.from(productAccess.requireOwnedProduct(loginId, storeId, productId));
     }
 
     @Override
     public ProductResponse update(String loginId, Long storeId, Long productId, ProductUpdateRequest request) {
-        Product product = getOwnedProduct(loginId, storeId, productId);
+        Product product = productAccess.requireOwnedProduct(loginId, storeId, productId);
         if (product.getVersion() != request.version()) {
             throw new BusinessException(ErrorCode.PRODUCT_VERSION_CONFLICT);
         }
@@ -84,7 +85,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public void delete(String loginId, Long storeId, Long productId) {
-        productRepository.delete(getOwnedProduct(loginId, storeId, productId));
+        productRepository.delete(productAccess.requireOwnedProduct(loginId, storeId, productId));
         flushChanges();
     }
 
@@ -94,13 +95,5 @@ public class ProductServiceImpl implements ProductService {
         } catch (OptimisticLockingFailureException e) {
             throw new BusinessException(ErrorCode.PRODUCT_VERSION_CONFLICT);
         }
-    }
-
-    // 다른 상점의 상품 id로 접근하는 것을 막기 위해 상품의 상점과 경로의 상점이 같은지 확인
-    private Product getOwnedProduct(String loginId, Long storeId, Long productId) {
-        storeAccess.requireActiveOwnedStore(loginId, storeId);
-        return productRepository.findById(productId)
-                .filter(p -> p.getStore().getId().equals(storeId))
-                .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
     }
 }

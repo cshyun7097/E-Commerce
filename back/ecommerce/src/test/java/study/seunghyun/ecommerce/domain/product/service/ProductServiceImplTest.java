@@ -33,7 +33,9 @@ class ProductServiceImplTest {
 
     ProductRepository productRepository = mock(ProductRepository.class);
     StoreRepository storeRepository = mock(StoreRepository.class);
-    ProductServiceImpl service = new ProductServiceImpl(productRepository, new StoreAccess(storeRepository));
+    StoreAccess storeAccess = new StoreAccess(storeRepository);
+    ProductServiceImpl service = new ProductServiceImpl(productRepository, storeAccess,
+            new ProductAccess(productRepository, storeAccess));
 
     Member seller = Member.builder().name("판매자").phoneNumber("01012345678").address("서울")
             .loginId("seller1").password("x").role(Role.SELLER).build();
