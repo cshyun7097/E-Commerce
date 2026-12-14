@@ -105,8 +105,20 @@ class OrderPersistenceTest {
         RequestPostProcessor seller = jwt().jwt(token -> token.subject("delivery-seller"))
                 .authorities(new SimpleGrantedAuthority("ROLE_SELLER"));
 
+        String shipping = """
+                {"status":"SHIPPING","carrier":"택배사","trackingNumber":"123456789"}
+                """;
         mvc.perform(patch("/api/stores/{storeId}/orders/{orderId}/delivery", storeId, orderId).with(seller)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"SHIPPING\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content(shipping))
+                .andExpect(status().isConflict());
+        mvc.perform(patch("/api/stores/{storeId}/orders/{orderId}/payment", storeId, orderId).with(seller)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"action":"CONFIRM","amount":10000}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.paymentStatus").value("PAID"));
+        mvc.perform(patch("/api/stores/{storeId}/orders/{orderId}/delivery", storeId, orderId).with(seller)
+                        .contentType(MediaType.APPLICATION_JSON).content(shipping))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SHIPPING"));
         mvc.perform(post("/api/orders/{orderId}/cancel", orderId).with(asBuyer("delivery-buyer")))
@@ -120,7 +132,8 @@ class OrderPersistenceTest {
                 .andExpect(status().isOk());
         mvc.perform(get("/api/orders/{orderId}", orderId).with(asBuyer("delivery-buyer")))
                 .andExpect(jsonPath("$.data.status").value("ORDERED"))
-                .andExpect(jsonPath("$.data.deliveryStatus").value("DELIVERED"));
+                .andExpect(jsonPath("$.data.deliveryStatus").value("DELIVERED"))
+                .andExpect(jsonPath("$.data.delivery.trackingNumber").value("123456789"));
         mvc.perform(delete("/api/stores/{storeId}", storeId).with(seller))
                 .andExpect(status().isOk());
     }
@@ -157,11 +170,137 @@ class OrderPersistenceTest {
                 .andExpect(jsonPath("$.data.items[0].detailId").isEmpty());
     }
 
+    @Test
+    void 검색한_옵션을_장바구니에서_주문하고_상품별로_반품과_교환을_처리한다() throws Exception {
+        String sellerLogin = "cart-seller";
+        String buyerLogin = "cart-buyer";
+        ProductDetail detail = detailFor(sellerLogin, 4);
+        buyer(buyerLogin);
+        RequestPostProcessor buyer = asBuyer(buyerLogin);
+        RequestPostProcessor seller = jwt().jwt(token -> token.subject(sellerLogin))
+                .authorities(new SimpleGrantedAuthority("ROLE_SELLER"));
+        long storeId = detail.getProduct().getStore().getId();
+        long productId = detail.getProduct().getId();
+        Integer navyId = JsonPath.read(mvc.perform(post("/api/stores/{storeId}/products/{productId}/details",
+                        storeId, productId).with(seller).contentType(MediaType.APPLICATION_JSON).content("""
+                                {"size":"M","color":"navy","stock":4,"price":11000,"measurements":{"lengthCm":66.5}}
+                                """))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.data.id");
+        ProductDetail navy = productDetailRepository.findById(navyId.longValue()).orElseThrow();
+        mvc.perform(get("/api/products/{productId}/details", productId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[1].measurements.lengthCm").value(66.5));
+
+        mvc.perform(get("/api/products").param("storeId", String.valueOf(storeId)).param("category", "상의")
+                        .param("color", "navy").param("optionSize", "M").param("minPrice", "11000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].id").value(detail.getProduct().getId()));
+        mvc.perform(put("/api/cart/items/{detailId}", navy.getId()).with(buyer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"quantity\":2}"))
+                .andExpect(status().isOk());
+        String checkout = mvc.perform(post("/api/cart/stores/{storeId}/checkout", storeId).with(buyer)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"address":"서울","receiverName":"구매자","receiverPhone":"01012345678"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.paymentStatus").value("PENDING"))
+                .andExpect(jsonPath("$.data.items[0].color").value("NAVY"))
+                .andReturn().getResponse().getContentAsString();
+        int orderId = JsonPath.read(checkout, "$.data.id");
+        int itemId = JsonPath.read(checkout, "$.data.items[0].id");
+        mvc.perform(get("/api/cart").with(buyer)).andExpect(jsonPath("$.data").isEmpty());
+        assertThat(stockOf(navy)).isEqualTo(2);
+
+        String manage = "/api/stores/{storeId}/orders/{orderId}";
+        mvc.perform(patch(manage + "/payment", storeId, orderId).with(seller)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"action":"CONFIRM","amount":22000}
+                                """))
+                .andExpect(status().isOk());
+        mvc.perform(patch(manage + "/delivery", storeId, orderId).with(seller)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"status":"SHIPPING","carrier":"택배사","trackingNumber":"12345"}
+                                """))
+                .andExpect(status().isOk());
+        mvc.perform(patch(manage + "/delivery", storeId, orderId).with(seller)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"DELIVERED\"}"))
+                .andExpect(status().isOk());
+
+        String buyerClaims = "/api/orders/{orderId}/claims";
+        String claim = mvc.perform(post(buyerClaims, orderId).with(buyer).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"itemId":%d,"type":"RETURN","quantity":1,"reason":"사이즈가 맞지 않음"}
+                                """.formatted(itemId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.refundAmount").value(11000))
+                .andReturn().getResponse().getContentAsString();
+        int claimId = JsonPath.read(claim, "$.data.id");
+        mvc.perform(post(buyerClaims, orderId).with(buyer).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"itemId":%d,"type":"RETURN","quantity":2,"reason":"사이즈가 맞지 않음"}
+                                """.formatted(itemId)))
+                .andExpect(status().isConflict());
+
+        String claimPath = manage + "/claims/{claimId}";
+        mvc.perform(patch(claimPath, storeId, orderId, claimId).with(seller).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"action":"APPROVE","returnInstructions":"판매자 주소로 발송"}
+                                """))
+                .andExpect(status().isOk());
+        mvc.perform(patch(claimPath, storeId, orderId, claimId).with(seller).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"action":"RECEIVE","restock":true}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REFUND_PENDING"));
+        mvc.perform(patch(claimPath, storeId, orderId, claimId).with(seller).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"action":"CONFIRM_REFUND","amount":11000}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
+        assertThat(stockOf(navy)).isEqualTo(3);
+
+        var replacement = productDetailRepository.save(ProductDetail.builder().size("L").color("navy")
+                .product(detail.getProduct()).stock(1).price(11000L).build());
+        String exchange = mvc.perform(post(buyerClaims, orderId).with(buyer).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"itemId":%d,"type":"EXCHANGE","quantity":1,"reason":"사이즈 변경","replacementDetailId":%d}
+                                """.formatted(itemId, replacement.getId())))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        int exchangeId = JsonPath.read(exchange, "$.data.id");
+        mvc.perform(patch(claimPath, storeId, orderId, exchangeId).with(seller).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"action":"APPROVE","returnInstructions":"판매자 주소로 발송"}
+                                """))
+                .andExpect(status().isOk());
+        mvc.perform(patch(claimPath, storeId, orderId, exchangeId).with(seller).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"action":"RECEIVE","restock":true}
+                                """))
+                .andExpect(status().isOk());
+        mvc.perform(patch(claimPath, storeId, orderId, exchangeId).with(seller).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"action":"SHIP_REPLACEMENT","carrier":"택배사","trackingNumber":"98765"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.trackingNumber").value("98765"));
+        mvc.perform(patch(buyerClaims + "/{claimId}", orderId, exchangeId).with(buyer)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"action":"CONFIRM_RECEIPT"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
+        assertThat(stockOf(navy)).isEqualTo(4);
+        assertThat(stockOf(replacement)).isZero();
+    }
+
     private ProductDetail detailFor(String sellerLoginId, int stock) {
         Member seller = memberRepository.save(Member.builder().name("판매자").phoneNumber("01012345678")
                 .address("서울").loginId(sellerLoginId).password("x").role(Role.SELLER).build());
         Store store = storeRepository.save(Store.builder().name("상점").member(seller).build());
-        Product product = productRepository.save(Product.builder().name("셔츠").code("SH-001").price(9000L)
+        Product product = productRepository.save(Product.builder().name("셔츠").code("SH-001").category("상의").price(9000L)
                 .store(store).build());
         return productDetailRepository.save(ProductDetail.builder().size("M").stock(stock).price(10000L)
                 .product(product).build());

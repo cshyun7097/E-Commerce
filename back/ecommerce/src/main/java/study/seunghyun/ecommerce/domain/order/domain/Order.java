@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.ColumnDefault;
 import study.seunghyun.ecommerce.domain.delivery.domain.Delivery;
 import study.seunghyun.ecommerce.domain.member.domain.Member;
 import study.seunghyun.ecommerce.domain.product.domain.ProductDetail;
@@ -34,6 +35,20 @@ public class Order {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private OrderStatus status;
+
+    @Version
+    @ColumnDefault("0")
+    @Column(nullable = false)
+    private long version;
+
+    @Enumerated(EnumType.STRING)
+    private PaymentStatus paymentStatus;
+
+    @Column(length = 500)
+    private String paymentInstructions;
+
+    private Instant paidAt;
+    private Instant refundedAt;
 
     @Column(nullable = false)
     private String address;
@@ -96,9 +111,66 @@ public class Order {
     }
 
     // 취소는 배송 전에만 가능. 주문 기록은 남기고 배송 현황은 삭제 (재고 복구는 OrderServiceImpl)
+    public void awaitPayment() {
+        paymentStatus = PaymentStatus.PENDING;
+        paymentInstructions = store.getPaymentInstructions();
+    }
+
+    public void confirmPayment(long amount) {
+        if (amount != getTotalPrice()) {
+            throw new BusinessException(ErrorCode.INVALID_PAYMENT);
+        }
+        // 입금 확인 전에 구매자가 취소한 경우, 뒤늦게 확인된 입금은 환불 대상으로 기록한다.
+        if (status == OrderStatus.CANCELED) {
+            if (paymentStatus == PaymentStatus.CANCELED) {
+                paymentStatus = PaymentStatus.REFUND_PENDING;
+                paidAt = Instant.now();
+            } else if (paymentStatus != PaymentStatus.REFUND_PENDING && paymentStatus != PaymentStatus.REFUNDED) {
+                throw new BusinessException(ErrorCode.INVALID_PAYMENT);
+            }
+            return;
+        }
+        if (paymentStatus != PaymentStatus.PENDING && paymentStatus != PaymentStatus.FAILED
+                && paymentStatus != PaymentStatus.PAID) {
+            throw new BusinessException(ErrorCode.INVALID_PAYMENT);
+        }
+        if (paymentStatus != PaymentStatus.PAID) {
+            paymentStatus = PaymentStatus.PAID;
+            paidAt = Instant.now();
+        }
+    }
+
+    public void failPayment() {
+        if (paymentStatus != PaymentStatus.PENDING && paymentStatus != PaymentStatus.FAILED) {
+            throw new BusinessException(ErrorCode.INVALID_PAYMENT);
+        }
+        paymentStatus = PaymentStatus.FAILED;
+    }
+
+    public void confirmRefund(long amount) {
+        if (amount != getTotalPrice() || (paymentStatus != PaymentStatus.REFUND_PENDING
+                && paymentStatus != PaymentStatus.REFUNDED)) {
+            throw new BusinessException(ErrorCode.INVALID_PAYMENT);
+        }
+        if (paymentStatus != PaymentStatus.REFUNDED) {
+            paymentStatus = PaymentStatus.REFUNDED;
+            refundedAt = Instant.now();
+        }
+    }
+
+    public void requirePaidForShipping() {
+        // 결제 상태가 없는 기존 주문의 배송은 계속 처리한다.
+        if (paymentStatus != null && paymentStatus != PaymentStatus.PAID) {
+            throw new BusinessException(ErrorCode.INVALID_PAYMENT);
+        }
+    }
+
     public void cancel() {
         requireBeforeShipping();
         status = OrderStatus.CANCELED;
+        if (paymentStatus != null) {
+            paymentStatus = paymentStatus == PaymentStatus.PAID ? PaymentStatus.REFUND_PENDING : PaymentStatus.CANCELED;
+        }
         delivery = null;
     }
 

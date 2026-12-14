@@ -22,6 +22,9 @@ public class Store {
     @Column(nullable = false)
     private String name;
 
+    @Column(length = 500)
+    private String paymentInstructions;
+
     // 상점 주인(판매자). member_id FK
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "member_id", nullable = false)
@@ -38,6 +41,10 @@ public class Store {
         this.name = name;
         this.member = member;
         this.status = StoreStatus.ACTIVE;
+    }
+
+    public void changePaymentInstructions(String instructions) {
+        this.paymentInstructions = instructions.strip();
     }
 
     public boolean isActive() {

@@ -20,7 +20,7 @@ import java.util.List;
 @Transactional
 public class ProductDetailServiceImpl implements ProductDetailService {
 
-    private static final String SIZE_UNIQUE_CONSTRAINT = "uk_product_detail_product_id_size";
+    private static final String OPTION_UNIQUE_CONSTRAINT = "uk_product_detail_product_id_size";
 
     private final ProductDetailRepository productDetailRepository;
     private final ProductAccess productAccess;
@@ -29,12 +29,14 @@ public class ProductDetailServiceImpl implements ProductDetailService {
     public ProductDetailResponse create(String loginId, Long storeId, Long productId, ProductDetailRequest request) {
         ProductDetail detail = ProductDetail.builder()
                 .size(request.size())
+                .color(request.color())
+                .measurements(request.measurements())
                 .stock(request.stock())
                 .price(request.price())
                 .product(productAccess.requireOwnedProduct(loginId, storeId, productId))
                 .build();
         try {
-            // IDENTITY 전략이라 save 시점에 insert 되어 (product_id, size) 중복이 여기서 잡힘
+            // IDENTITY 전략이라 save 시점에 insert 되어 (product_id, color, size) 중복이 여기서 잡힘
             return ProductDetailResponse.from(productDetailRepository.save(detail));
         } catch (DataIntegrityViolationException e) {
             throw translate(e);
@@ -62,6 +64,10 @@ public class ProductDetailServiceImpl implements ProductDetailService {
             throw new BusinessException(ErrorCode.PRODUCT_DETAIL_VERSION_CONFLICT);
         }
         detail.update(request.size(), request.stock(), request.price());
+        if (request.color() != null || request.measurements() != null) {
+            detail.updateOption(request.color() == null ? detail.getColor() : request.color(),
+                    request.measurements() == null ? detail.getMeasurements() : request.measurements());
+        }
         try {
             productDetailRepository.flush();
         } catch (OptimisticLockingFailureException e) {
@@ -96,10 +102,10 @@ public class ProductDetailServiceImpl implements ProductDetailService {
                 .toList();
     }
 
-    // 사이즈 유니크 위반만 중복으로 응답. 그 외(예: 동시 삭제된 상품의 FK 위반)는 원래 예외 그대로
+    // 옵션 조합의 유니크 위반만 중복으로 응답. 그 외(예: 동시 삭제된 상품의 FK 위반)는 원래 예외 그대로
     private RuntimeException translate(DataIntegrityViolationException e) {
         String message = e.getMostSpecificCause().getMessage();
-        if (message != null && message.contains(SIZE_UNIQUE_CONSTRAINT)) {
+        if (message != null && message.contains(OPTION_UNIQUE_CONSTRAINT)) {
             return new BusinessException(ErrorCode.DUPLICATE_PRODUCT_SIZE);
         }
         return e;

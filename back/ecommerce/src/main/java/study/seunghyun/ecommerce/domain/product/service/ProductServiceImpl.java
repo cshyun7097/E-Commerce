@@ -5,9 +5,12 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+
+import java.util.Locale;
 import org.springframework.transaction.annotation.Transactional;
 import study.seunghyun.ecommerce.domain.product.domain.Product;
 import study.seunghyun.ecommerce.domain.product.domain.ProductStatus;
+import study.seunghyun.ecommerce.domain.product.domain.ProductDetail;
 import study.seunghyun.ecommerce.domain.product.dto.ProductRequest;
 import study.seunghyun.ecommerce.domain.product.dto.ProductResponse;
 import study.seunghyun.ecommerce.domain.product.dto.ProductUpdateRequest;
@@ -36,6 +39,7 @@ public class ProductServiceImpl implements ProductService {
         }
         Product product = Product.builder()
                 .name(request.name())
+                .category(request.category())
                 .code(request.code())
                 .description(request.description())
                 .price(request.price())
@@ -63,6 +67,9 @@ public class ProductServiceImpl implements ProductService {
         }
         if (!product.getCode().equals(request.code()) && productRepository.existsByStoreIdAndCode(storeId, request.code())) {
             throw new BusinessException(ErrorCode.DUPLICATE_PRODUCT_CODE);
+        }
+        if (request.category() != null) {
+            product.changeCategory(request.category());
         }
         product.update(request.name(), request.code(), request.description(), request.price());
         try {
@@ -99,6 +106,25 @@ public class ProductServiceImpl implements ProductService {
         // 주문 기록이 상품을 참조하므로 실제 삭제 대신 판매중지
         productAccess.requireOwnedProduct(loginId, storeId, productId).stopSale();
         flushChanges();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<ProductResponse> search(Long storeId, String keyword, String category, String color,
+                                                 String size, Long minPrice, Long maxPrice, Pageable pageable) {
+        if (storeId != null) {
+            storeAccess.requireActiveStore(storeId);
+        }
+        long min = minPrice == null ? 0 : minPrice;
+        long max = maxPrice == null ? Long.MAX_VALUE : maxPrice;
+        if (min > max) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        String normalizedColor = ProductDetail.normalizeColor(color);
+        String normalizedSize = size.strip().toUpperCase(Locale.ROOT);
+        boolean byOption = !normalizedColor.isEmpty() || !normalizedSize.isEmpty() || minPrice != null || maxPrice != null;
+        return PageResponse.from(productRepository.search(storeId, keyword.strip(), category.strip(), normalizedColor,
+                normalizedSize, byOption, min, max, Paging.latestFirst(pageable)).map(ProductResponse::from));
     }
 
     private PageResponse<ProductResponse> findOnSale(Long storeId, Pageable pageable) {

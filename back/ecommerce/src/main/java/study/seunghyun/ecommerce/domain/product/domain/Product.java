@@ -33,6 +33,9 @@ public class Product {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    @Column(length = 50)
+    private String category;
+
     // 목록 표시용 대표가. 실제 주문 가격과 재고는 사이즈별(ProductDetail)
     @Column(nullable = false)
     private long price;
@@ -48,7 +51,8 @@ public class Product {
     private ProductStatus status;
 
     @Builder
-    public Product(String name, String code, String description, long price, Store store) {
+    public Product(String name, String code, String description, long price, Store store, String category) {
+        changeCategory(category);
         this.name = name;
         this.code = code;
         this.description = description;
@@ -62,6 +66,10 @@ public class Product {
         this.code = code;
         this.description = description;
         this.price = price;
+    }
+
+    public void changeCategory(String category) {
+        this.category = category == null || category.isBlank() ? null : category.strip();
     }
 
     public boolean isOnSale() {

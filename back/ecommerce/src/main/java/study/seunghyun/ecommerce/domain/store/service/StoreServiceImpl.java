@@ -29,6 +29,12 @@ public class StoreServiceImpl implements StoreService {
 
     // SELLER 권한 검사는 SecurityConfig에서 처리. 여기서는 탈퇴 여부만 확인 (탈퇴 후에도 액세스 토큰은 만료 전까지 유효)
     @Override
+    public void changePaymentInstructions(String loginId, Long storeId, String instructions) {
+        storeAccess.requireActiveOwnedStore(loginId, storeId)
+                .changePaymentInstructions(instructions);
+    }
+
+    @Override
     public StoreResponse create(String loginId, StoreCreateRequest request) {
         Member member = memberRepository.findByLoginId(loginId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));

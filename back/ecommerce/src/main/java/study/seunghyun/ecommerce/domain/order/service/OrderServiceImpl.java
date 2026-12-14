@@ -50,6 +50,7 @@ public class OrderServiceImpl implements OrderService {
                 .member(member)
                 .store(store)
                 .build();
+        order.awaitPayment();
         for (int i = 0; i < details.size(); i++) {
             int quantity = request.items().get(i).quantity();
             // 재고가 부족하면 0건 갱신. 예외로 트랜잭션이 롤백되어 앞에서 차감한 사이즈도 되돌아감
@@ -82,6 +83,21 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    public OrderResponse recordPayment(String loginId, Long storeId, Long orderId, PaymentAction action, Long amount) {
+        Order order = getStoreOwnOrder(loginId, storeId, orderId);
+        if (action != PaymentAction.FAIL && amount == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        switch (action) {
+            case CONFIRM -> order.confirmPayment(amount);
+            case FAIL -> order.failPayment();
+            case CONFIRM_REFUND -> order.confirmRefund(amount);
+        }
+        orderRepository.flush();
+        return OrderResponse.from(order);
+    }
+
+    @Override
     public OrderResponse cancel(String loginId, Long orderId) {
         Order order = getMyOwnOrder(loginId, orderId);
         order.getMember().requireActive();
@@ -103,7 +119,7 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<OrderResponse> getStoreOrders(String loginId, Long storeId, Pageable pageable) {
-        storeAccess.requireActiveOwnedStore(loginId, storeId);
+        storeAccess.requireOwnedStore(loginId, storeId);
         return PageResponse.from(orderRepository.findByStoreId(storeId, Paging.latestFirst(pageable)).map(OrderResponse::from));
     }
 
@@ -129,7 +145,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private Order getStoreOwnOrder(String loginId, Long storeId, Long orderId) {
-        storeAccess.requireActiveOwnedStore(loginId, storeId);
+        storeAccess.requireOwnedStore(loginId, storeId);
         return orderRepository.findById(orderId)
                 .filter(o -> o.getStore().getId().equals(storeId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));

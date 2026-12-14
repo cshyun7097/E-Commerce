@@ -42,6 +42,8 @@ public class OrderItem {
     @Column(nullable = false)
     private String size;
 
+    private String color;
+
     // 단가 (사이즈별 가격)
     @Column(nullable = false)
     private long price;
@@ -55,6 +57,7 @@ public class OrderItem {
         this.detail = detail;
         this.productName = product.getName();
         this.size = detail.getSize();
+        this.color = detail.getColor();
         this.price = detail.getPrice();
         this.quantity = quantity;
     }

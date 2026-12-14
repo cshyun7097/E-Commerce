@@ -1,6 +1,10 @@
 package study.seunghyun.ecommerce.domain.order.controller;
 
 import lombok.RequiredArgsConstructor;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+import study.seunghyun.ecommerce.domain.order.dto.PaymentAction;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +22,16 @@ import study.seunghyun.ecommerce.global.PageResponse;
 public class StoreOrderController {
 
     private final OrderService orderService;
+
+    @PatchMapping("/{orderId}/payment")
+    public ApiResponse<OrderResponse> recordPayment(Authentication authentication, @PathVariable Long storeId,
+                                                     @PathVariable Long orderId,
+                                                     @RequestBody @Valid PaymentRequest request) {
+        return ApiResponse.ok(orderService.recordPayment(authentication.getName(), storeId, orderId,
+                request.action(), request.amount()));
+    }
+
+    public record PaymentRequest(@NotNull PaymentAction action, @PositiveOrZero Long amount) {}
 
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<OrderResponse>>> list(Authentication authentication,

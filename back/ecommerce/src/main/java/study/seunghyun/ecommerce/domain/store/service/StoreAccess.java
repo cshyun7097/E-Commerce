@@ -21,7 +21,15 @@ public class StoreAccess {
     }
 
     public Store requireActiveOwnedStore(String loginId, Long storeId) {
-        Store store = requireActiveStore(storeId);
+        return requireOwner(loginId, requireActiveStore(storeId));
+    }
+
+    public Store requireOwnedStore(String loginId, Long storeId) {
+        return requireOwner(loginId, storeRepository.findById(storeId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.STORE_NOT_FOUND)));
+    }
+
+    private Store requireOwner(String loginId, Store store) {
         if (!store.isOwnedBy(loginId)) {
             throw new BusinessException(ErrorCode.NOT_STORE_OWNER);
         }

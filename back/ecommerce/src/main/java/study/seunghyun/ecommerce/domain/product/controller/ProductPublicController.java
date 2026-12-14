@@ -1,6 +1,7 @@
 package study.seunghyun.ecommerce.domain.product.controller;
 
 import lombok.RequiredArgsConstructor;
+import jakarta.validation.constraints.*;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
@@ -10,7 +11,7 @@ import study.seunghyun.ecommerce.domain.product.service.ProductService;
 import study.seunghyun.ecommerce.global.ApiResponse;
 import study.seunghyun.ecommerce.global.PageResponse;
 
-// 구매자용 조회. 로그인한 회원(BUYER, SELLER) 누구나 활성 상점의 판매중 상품을 볼 수 있음
+// 활성 상점의 판매중 상품을 공개한다.
 @RestController
 @RequestMapping("/api/products")
 @RequiredArgsConstructor
@@ -18,11 +19,18 @@ public class ProductPublicController {
 
     private final ProductService productService;
 
-    // ?storeId=1&page=0&size=20 (최대 100), 최신 상품부터
     @GetMapping
-    public ResponseEntity<ApiResponse<PageResponse<ProductResponse>>> list(@RequestParam Long storeId,
-                                                                         @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(ApiResponse.ok(productService.getActiveProducts(storeId, pageable)));
+    public ResponseEntity<ApiResponse<PageResponse<ProductResponse>>> list(
+            @RequestParam(required = false) @Positive Long storeId,
+            @RequestParam(defaultValue = "") @Size(max = 100) String keyword,
+            @RequestParam(defaultValue = "") @Size(max = 50) String category,
+            @RequestParam(defaultValue = "") @Size(max = 40) String color,
+            @RequestParam(name = "optionSize", defaultValue = "") @Size(max = 20) String size,
+            @RequestParam(required = false) @PositiveOrZero Long minPrice,
+            @RequestParam(required = false) @PositiveOrZero Long maxPrice,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                productService.search(storeId, keyword, category, color, size, minPrice, maxPrice, pageable)));
     }
 
     @GetMapping("/{productId}")

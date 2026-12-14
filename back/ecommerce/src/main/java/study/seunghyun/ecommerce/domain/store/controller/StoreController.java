@@ -1,6 +1,9 @@
 package study.seunghyun.ecommerce.domain.store.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -34,6 +37,15 @@ public class StoreController {
         StoreResponse response = storeService.create(authentication.getName(), request);
         return ResponseEntity.ok(ApiResponse.ok(response));
     }
+
+    @PutMapping("/{storeId}/payment-instructions")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePaymentInstructions(Authentication user, @PathVariable Long storeId,
+                                           @RequestBody @Valid PaymentInstructions request) {
+        storeService.changePaymentInstructions(user.getName(), storeId, request.instructions());
+    }
+
+    public record PaymentInstructions(@NotBlank @Size(max = 500) String instructions) {}
 
     @DeleteMapping("/{storeId}")
     public ResponseEntity<ApiResponse<StoreResponse>> delete(Authentication authentication,

@@ -29,6 +29,12 @@ public class Delivery {
     @Column(nullable = false)
     private DeliveryStatus status;
 
+    @Column(length = 50)
+    private String carrier;
+
+    @Column(length = 50)
+    private String trackingNumber;
+
     // 판매자의 상태 변경과 구매자의 취소가 동시에 일어나면 한쪽만 성공
     @Version
     private Long version;
@@ -44,6 +50,11 @@ public class Delivery {
 
     public boolean isReady() {
         return status == DeliveryStatus.READY;
+    }
+
+    public void setTracking(String carrier, String trackingNumber) {
+        this.carrier = carrier.strip();
+        this.trackingNumber = trackingNumber.strip();
     }
 
     // 판매자는 배송전 → 배송중 → 배송완료 순서로만 변경

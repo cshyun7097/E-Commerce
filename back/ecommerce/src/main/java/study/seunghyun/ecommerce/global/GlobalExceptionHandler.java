@@ -2,6 +2,7 @@ package study.seunghyun.ecommerce.global;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -48,6 +49,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> forbidden(AccessDeniedException e) {
         return fail(ErrorCode.FORBIDDEN);
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ApiResponse<Void>> concurrentUpdate(OptimisticLockingFailureException e) {
+        return fail(ErrorCode.CONCURRENT_UPDATE);
     }
 
     // 예상하지 못한 오류는 내부 정보를 숨기고 로그로만 남김

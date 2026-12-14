@@ -67,10 +67,10 @@ class ProductDetailControllerSecurityTest {
     }
 
     @Test
-    void 구매자용_조회는_로그인_회원_누구나_가능하다() throws Exception {
+    void 상품_옵션은_로그인_없이_조회할_수_있다() throws Exception {
         mvc.perform(get("/api/products/10/details").with(jwt().authorities(buyer))).andExpect(status().isOk());
         mvc.perform(get("/api/products/10/details").with(jwt().authorities(seller))).andExpect(status().isOk());
-        mvc.perform(get("/api/products/10/details")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/products/10/details")).andExpect(status().isOk());
     }
 
     @Test

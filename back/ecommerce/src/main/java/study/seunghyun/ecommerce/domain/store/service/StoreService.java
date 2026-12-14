@@ -9,6 +9,8 @@ import study.seunghyun.ecommerce.global.PageResponse;
 
 public interface StoreService {
 
+    void changePaymentInstructions(String loginId, Long storeId, String instructions);
+
     StoreResponse create(String loginId, StoreCreateRequest request);
 
     StoreResponse delete(String loginId, Long storeId);

@@ -5,6 +5,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import study.seunghyun.ecommerce.domain.delivery.domain.Delivery;
+import study.seunghyun.ecommerce.domain.delivery.domain.DeliveryStatus;
 import study.seunghyun.ecommerce.domain.delivery.dto.DeliveryResponse;
 import study.seunghyun.ecommerce.domain.delivery.dto.DeliveryStatusRequest;
 import study.seunghyun.ecommerce.domain.delivery.repository.DeliveryRepository;
@@ -29,6 +30,17 @@ public class DeliveryServiceImpl implements DeliveryService {
     @Override
     public DeliveryResponse changeStatus(String loginId, Long storeId, Long orderId, DeliveryStatusRequest request) {
         Delivery delivery = getStoreOwnDelivery(loginId, storeId, orderId);
+        if (request.status() == DeliveryStatus.SHIPPING) {
+            delivery.getOrder().requirePaidForShipping();
+            boolean managedPayment = delivery.getOrder().getPaymentStatus() != null;
+            if (managedPayment || request.carrier() != null || request.trackingNumber() != null) {
+                if (request.carrier() == null || request.carrier().isBlank()
+                        || request.trackingNumber() == null || request.trackingNumber().isBlank()) {
+                    throw new BusinessException(ErrorCode.INVALID_INPUT);
+                }
+                delivery.setTracking(request.carrier(), request.trackingNumber());
+            }
+        }
         delivery.changeStatus(request.status());
         try {
             deliveryRepository.flush();

@@ -11,9 +11,9 @@ import org.hibernate.annotations.OnDeleteAction;
 
 import java.util.Locale;
 
-// 사이즈는 상품 안에서 유일. (product_id, size) 유니크 인덱스가 product_id FK 인덱스 역할도 함
+// 같은 상품에서 색상과 사이즈의 조합은 유일하다.
 @Entity
-@Table(uniqueConstraints = @UniqueConstraint(name = "uk_product_detail_product_id_size", columnNames = {"product_id", "size"}))
+@Table(uniqueConstraints = @UniqueConstraint(name = "uk_product_detail_product_id_size", columnNames = {"product_id", "color", "size"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ProductDetail {
@@ -30,6 +30,13 @@ public class ProductDetail {
     @Column(nullable = false)
     private String size;
 
+    @Column(nullable = false, length = 40)
+    @ColumnDefault("''")
+    private String color;
+
+    @Embedded
+    private GarmentMeasurements measurements;
+
     @Column(nullable = false)
     private int stock;
 
@@ -43,7 +50,9 @@ public class ProductDetail {
     private Product product;
 
     @Builder
-    public ProductDetail(String size, int stock, long price, Product product) {
+    public ProductDetail(String size, int stock, long price, Product product, String color, GarmentMeasurements measurements) {
+        this.color = normalizeColor(color);
+        this.measurements = measurements;
         this.size = normalize(size);
         this.stock = stock;
         this.price = price;
@@ -54,6 +63,15 @@ public class ProductDetail {
         this.size = normalize(size);
         this.stock = stock;
         this.price = price;
+    }
+
+    public void updateOption(String color, GarmentMeasurements measurements) {
+        this.color = normalizeColor(color);
+        this.measurements = measurements;
+    }
+
+    public static String normalizeColor(String color) {
+        return color == null ? "" : color.strip().toUpperCase(Locale.ROOT);
     }
 
     // " m " 과 "M" 이 다른 사이즈로 중복 등록되지 않도록
