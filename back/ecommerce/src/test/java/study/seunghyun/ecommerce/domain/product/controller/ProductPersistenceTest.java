@@ -156,13 +156,13 @@ class ProductPersistenceTest {
         return mvc.perform(post("/api/stores/{storeId}/products", storeId)
                 .with(jwt().jwt(token -> token.subject(loginId)).authorities(new SimpleGrantedAuthority("ROLE_SELLER")))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"셔츠\",\"code\":\"%s\",\"price\":10000,\"stock\":5}".formatted(code)));
+                .content("{\"name\":\"셔츠\",\"code\":\"%s\",\"price\":10000}".formatted(code)));
     }
 
     private ResultActions update(Long storeId, Long productId, String loginId, String code) throws Exception {
         return mvc.perform(put("/api/stores/{storeId}/products/{productId}", storeId, productId)
                 .with(jwt().jwt(token -> token.subject(loginId)).authorities(new SimpleGrantedAuthority("ROLE_SELLER")))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"새 셔츠\",\"code\":\"%s\",\"price\":10000,\"stock\":5,\"version\":0}".formatted(code)));
+                .content("{\"name\":\"새 셔츠\",\"code\":\"%s\",\"price\":10000,\"version\":0}".formatted(code)));
     }
 }

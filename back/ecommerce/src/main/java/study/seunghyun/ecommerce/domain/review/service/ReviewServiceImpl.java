@@ -2,9 +2,7 @@ package study.seunghyun.ecommerce.domain.review.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import study.seunghyun.ecommerce.domain.delivery.domain.DeliveryStatus;
@@ -22,6 +20,7 @@ import study.seunghyun.ecommerce.domain.store.service.StoreAccess;
 import study.seunghyun.ecommerce.global.BusinessException;
 import study.seunghyun.ecommerce.global.ErrorCode;
 import study.seunghyun.ecommerce.global.PageResponse;
+import study.seunghyun.ecommerce.global.Paging;
 
 @Service
 @RequiredArgsConstructor
@@ -39,6 +38,7 @@ public class ReviewServiceImpl implements ReviewService {
         Order order = orderRepository.findById(request.orderId())
                 .filter(o -> o.isOrderedBy(loginId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
+        order.getMember().requireActive();
         // 취소된 주문은 배송 현황이 없음(null)
         if (order.getDelivery() == null || order.getDelivery().getStatus() != DeliveryStatus.DELIVERED) {
             throw new BusinessException(ErrorCode.INVALID_ORDER_STATUS);
@@ -81,7 +81,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<ReviewResponse> getAll(Pageable pageable) {
-        return PageResponse.from(reviewRepository.findAll(latestFirst(pageable)).map(ReviewResponse::from));
+        return PageResponse.from(reviewRepository.findAll(Paging.latestFirst(pageable)).map(ReviewResponse::from));
     }
 
     // 판매중지 상품, 비활성 상점의 상품은 없는 상품으로 취급
@@ -89,7 +89,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Transactional(readOnly = true)
     public PageResponse<ReviewResponse> getProductReviews(Long productId, Pageable pageable) {
         productAccess.requireActiveProduct(productId);
-        return PageResponse.from(reviewRepository.findByProductId(productId, latestFirst(pageable)).map(ReviewResponse::from));
+        return PageResponse.from(reviewRepository.findByProductId(productId, Paging.latestFirst(pageable)).map(ReviewResponse::from));
     }
 
     // 판매자는 본인 상점 상품에 달린 리뷰만
@@ -97,17 +97,15 @@ public class ReviewServiceImpl implements ReviewService {
     @Transactional(readOnly = true)
     public PageResponse<ReviewResponse> getStoreReviews(String loginId, Long storeId, Pageable pageable) {
         storeAccess.requireActiveOwnedStore(loginId, storeId);
-        return PageResponse.from(reviewRepository.findByProductStoreId(storeId, latestFirst(pageable)).map(ReviewResponse::from));
+        return PageResponse.from(reviewRepository.findByProductStoreId(storeId, Paging.latestFirst(pageable)).map(ReviewResponse::from));
     }
 
-    // 다른 목록과 같이 클라이언트 sort 값은 무시하고 최신순 고정
-    private static Pageable latestFirst(Pageable pageable) {
-        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(Sort.Direction.DESC, "id"));
-    }
-
+    // 수정·삭제용이라 탈퇴 여부도 확인
     private Review getMyReview(String loginId, Long reviewId) {
-        return reviewRepository.findById(reviewId)
+        Review review = reviewRepository.findById(reviewId)
                 .filter(r -> r.isWrittenBy(loginId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
+        review.getMember().requireActive();
+        return review;
     }
 }

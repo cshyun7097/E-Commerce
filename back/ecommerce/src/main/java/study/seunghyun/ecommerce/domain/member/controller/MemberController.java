@@ -46,6 +46,11 @@ public class MemberController {
     }
 
     // /me: 토큰의 subject(loginId)로 본인을 찾으므로 다른 회원은 지정할 수 없음
+    @GetMapping("/me")
+    public ResponseEntity<ApiResponse<MemberResponse>> me(Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.ok(memberService.getMe(authentication.getName())));
+    }
+
     @PatchMapping("/me")
     public ResponseEntity<ApiResponse<MemberResponse>> update(Authentication authentication,
                                                               @RequestBody @Valid MemberUpdateRequest request) {

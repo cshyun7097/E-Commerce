@@ -17,4 +17,8 @@ public interface ProductService {
     PageResponse<ProductResponse> getProducts(String loginId, Long storeId, Pageable pageable);
 
     void delete(String loginId, Long storeId, Long productId);
+
+    PageResponse<ProductResponse> getActiveProducts(Long storeId, Pageable pageable);
+
+    ProductResponse getActiveProduct(Long productId);
 }

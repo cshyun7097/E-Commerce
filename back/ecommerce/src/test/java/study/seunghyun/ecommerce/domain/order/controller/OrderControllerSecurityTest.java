@@ -30,7 +30,7 @@ class OrderControllerSecurityTest {
     SimpleGrantedAuthority buyer = new SimpleGrantedAuthority("ROLE_BUYER");
     SimpleGrantedAuthority seller = new SimpleGrantedAuthority("ROLE_SELLER");
 
-    String body = "{\"items\":[{\"productId\":10,\"quantity\":2}],\"receiverName\":\"홍길동\",\"receiverPhone\":\"010-1234-5678\"}";
+    String body = "{\"items\":[{\"detailId\":10,\"quantity\":2}],\"receiverName\":\"홍길동\",\"receiverPhone\":\"010-1234-5678\"}";
     String updateBody = "{\"address\":\"부산\",\"receiverName\":\"김철수\",\"receiverPhone\":\"01099998888\"}";
 
     @Test
@@ -72,7 +72,7 @@ class OrderControllerSecurityTest {
     @Test
     void 주문상품이_없거나_수량이_범위를_벗어나면_400() throws Exception {
         mvc.perform(post("/api/orders").with(jwt().authorities(buyer)).contentType(MediaType.APPLICATION_JSON)
-                        .content(body.replace("[{\"productId\":10,\"quantity\":2}]", "[]")))
+                        .content(body.replace("[{\"detailId\":10,\"quantity\":2}]", "[]")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         mvc.perform(post("/api/orders").with(jwt().authorities(buyer)).contentType(MediaType.APPLICATION_JSON)

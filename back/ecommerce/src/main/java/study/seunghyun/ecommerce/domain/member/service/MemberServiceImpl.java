@@ -48,12 +48,21 @@ public class MemberServiceImpl implements MemberService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public MemberResponse getMe(String loginId) {
+        return memberRepository.findByLoginId(loginId)
+                .map(MemberResponse::from)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+    }
+
+    @Override
     public MemberResponse withdraw(String loginId, String password) {
         Member member = getActiveMemberWithPassword(loginId, password);
-        member.withdraw();
+        // 배송완료 전 주문이 있으면 예외 (StoreServiceImpl). 탈퇴 처리 전에 확인
         if (member.getRole() == Role.SELLER) {
             storeService.deactivateAllOf(member.getId());
         }
+        member.withdraw();
         return MemberResponse.from(member);
     }
 
@@ -74,9 +83,7 @@ public class MemberServiceImpl implements MemberService {
     private Member getActiveMemberWithPassword(String loginId, String password) {
         Member member = memberRepository.findByLoginId(loginId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
-        if (!member.isActive()) {
-            throw new BusinessException(ErrorCode.ALREADY_WITHDRAWN);
-        }
+        member.requireActive();
         if (!passwordEncoder.matches(password, member.getPassword())) {
             throw new BusinessException(ErrorCode.WRONG_PASSWORD);
         }

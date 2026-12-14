@@ -3,9 +3,7 @@ package study.seunghyun.ecommerce.domain.product.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import study.seunghyun.ecommerce.domain.product.domain.Product;
@@ -19,6 +17,7 @@ import study.seunghyun.ecommerce.domain.store.service.StoreAccess;
 import study.seunghyun.ecommerce.global.BusinessException;
 import study.seunghyun.ecommerce.global.ErrorCode;
 import study.seunghyun.ecommerce.global.PageResponse;
+import study.seunghyun.ecommerce.global.Paging;
 
 @Service
 @RequiredArgsConstructor
@@ -40,7 +39,6 @@ public class ProductServiceImpl implements ProductService {
                 .code(request.code())
                 .description(request.description())
                 .price(request.price())
-                .stock(request.stock())
                 .store(store)
                 .build();
         try {
@@ -66,7 +64,7 @@ public class ProductServiceImpl implements ProductService {
         if (!product.getCode().equals(request.code()) && productRepository.existsByStoreIdAndCode(storeId, request.code())) {
             throw new BusinessException(ErrorCode.DUPLICATE_PRODUCT_CODE);
         }
-        product.update(request.name(), request.code(), request.description(), request.price(), request.stock());
+        product.update(request.name(), request.code(), request.description(), request.price());
         try {
             flushChanges();
         } catch (DataIntegrityViolationException e) {
@@ -80,10 +78,20 @@ public class ProductServiceImpl implements ProductService {
     @Transactional(readOnly = true)
     public PageResponse<ProductResponse> getProducts(String loginId, Long storeId, Pageable pageable) {
         storeAccess.requireActiveOwnedStore(loginId, storeId);
-        // 상점 목록과 같이 클라이언트 sort 값은 무시하고 최신순 고정
-        Pageable latestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
-                Sort.by(Sort.Direction.DESC, "id"));
-        return PageResponse.from(productRepository.findByStoreIdAndStatus(storeId, ProductStatus.ON_SALE, latestFirst).map(ProductResponse::from));
+        return findOnSale(storeId, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<ProductResponse> getActiveProducts(Long storeId, Pageable pageable) {
+        storeAccess.requireActiveStore(storeId);
+        return findOnSale(storeId, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ProductResponse getActiveProduct(Long productId) {
+        return ProductResponse.from(productAccess.requireActiveProduct(productId));
     }
 
     @Override
@@ -91,6 +99,11 @@ public class ProductServiceImpl implements ProductService {
         // 주문 기록이 상품을 참조하므로 실제 삭제 대신 판매중지
         productAccess.requireOwnedProduct(loginId, storeId, productId).stopSale();
         flushChanges();
+    }
+
+    private PageResponse<ProductResponse> findOnSale(Long storeId, Pageable pageable) {
+        return PageResponse.from(productRepository.findByStoreIdAndStatus(storeId, ProductStatus.ON_SALE,
+                Paging.latestFirst(pageable)).map(ProductResponse::from));
     }
 
     private void flushChanges() {

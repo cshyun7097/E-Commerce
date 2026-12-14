@@ -20,9 +20,11 @@ import study.seunghyun.ecommerce.global.JwtTokenProvider;
 import study.seunghyun.ecommerce.global.SecurityConfig;
 
 import static org.hamcrest.Matchers.notNullValue;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -47,6 +49,28 @@ class MemberControllerSecurityTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
                 .andExpect(jsonPath("$.message").value("인증이 필요합니다."));
+    }
+
+    @Test
+    void 내_정보는_로그인해야_조회할_수_있다() throws Exception {
+        mvc.perform(get("/api/members/me")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/members/me").with(jwt().jwt(token -> token.subject("hong123"))))
+                .andExpect(status().isOk());
+        verify(memberService).getMe("hong123");
+    }
+
+    @Test
+    void 허용한_출처의_CORS_사전요청은_토큰_없이_통과한다() throws Exception {
+        mvc.perform(options("/api/members/me")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "PATCH")
+                        .header("Access-Control-Request-Headers", "Authorization"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+        mvc.perform(options("/api/members/me")
+                        .header("Origin", "http://evil.example.com")
+                        .header("Access-Control-Request-Method", "PATCH"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

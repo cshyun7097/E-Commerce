@@ -41,9 +41,9 @@ class ProductServiceImplTest {
     Member seller = Member.builder().name("판매자").phoneNumber("01012345678").address("서울")
             .loginId("seller1").password("x").role(Role.SELLER).build();
     Store store = Store.builder().name("옷가게").member(seller).build();
-    ProductRequest request = ProductRequest.builder().name("셔츠").code("SH-001").description("흰 셔츠").price(10000L).stock(5).build();
+    ProductRequest request = ProductRequest.builder().name("셔츠").code("SH-001").description("흰 셔츠").price(10000L).build();
 
-    ProductUpdateRequest updateRequest = new ProductUpdateRequest("셔츠", "SH-001", "흰 셔츠", 10000L, 5, 0L);
+    ProductUpdateRequest updateRequest = new ProductUpdateRequest("셔츠", "SH-001", "흰 셔츠", 10000L, 0L);
 
     {
         ReflectionTestUtils.setField(store, "id", 1L);
@@ -202,5 +202,23 @@ class ProductServiceImplTest {
         verify(productRepository, never()).delete(any());
         assertThatThrownBy(() -> service.get("seller1", 1L, 10L))
                 .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
+    }
+
+    @Test
+    void 구매자는_활성_상점의_판매중_상품만_조회한다() {
+        Product product = product("SH-001");
+        PageRequest expected = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "id"));
+        when(productRepository.findByStoreIdAndStatus(1L, ProductStatus.ON_SALE, expected))
+                .thenReturn(new PageImpl<>(List.of(product), expected, 1));
+
+        assertThat(service.getActiveProducts(1L, PageRequest.of(0, 20)).content()).hasSize(1);
+        assertThat(service.getActiveProduct(10L).code()).isEqualTo("SH-001");
+
+        product.stopSale();
+        assertThatThrownBy(() -> service.getActiveProduct(10L))
+                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
+        store.deactivate();
+        assertThatThrownBy(() -> service.getActiveProducts(1L, PageRequest.of(0, 20)))
+                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.STORE_NOT_FOUND);
     }
 }

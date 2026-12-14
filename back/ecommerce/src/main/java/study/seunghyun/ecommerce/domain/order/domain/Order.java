@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import study.seunghyun.ecommerce.domain.delivery.domain.Delivery;
 import study.seunghyun.ecommerce.domain.member.domain.Member;
-import study.seunghyun.ecommerce.domain.product.domain.Product;
+import study.seunghyun.ecommerce.domain.product.domain.ProductDetail;
 import study.seunghyun.ecommerce.domain.store.domain.Store;
 import study.seunghyun.ecommerce.global.BusinessException;
 import study.seunghyun.ecommerce.global.ErrorCode;
@@ -74,10 +74,9 @@ public class Order {
         this.delivery = new Delivery(this);
     }
 
-    // 상품의 현재 가격으로 담고 재고를 차감
-    public void addItem(Product product, int quantity) {
-        product.decreaseStock(quantity);
-        items.add(new OrderItem(this, product, quantity));
+    // 사이즈의 현재 가격으로 담음. 재고 차감은 동시 주문 때문에 DB에서 조건부로 처리 (OrderServiceImpl)
+    public void addItem(ProductDetail detail, int quantity) {
+        items.add(new OrderItem(this, detail, quantity));
     }
 
     public long getTotalPrice() {
@@ -96,12 +95,11 @@ public class Order {
         this.receiverPhone = receiverPhone.replace("-", "");
     }
 
-    // 취소는 배송 전에만 가능하고 재고를 되돌림. 주문 기록은 남기고 배송 현황은 삭제
+    // 취소는 배송 전에만 가능. 주문 기록은 남기고 배송 현황은 삭제 (재고 복구는 OrderServiceImpl)
     public void cancel() {
         requireBeforeShipping();
         status = OrderStatus.CANCELED;
         delivery = null;
-        items.forEach(item -> item.getProduct().increaseStock(item.getQuantity()));
     }
 
     private void requireBeforeShipping() {

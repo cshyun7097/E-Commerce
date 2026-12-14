@@ -22,4 +22,10 @@ public interface ProductDetailRepository extends JpaRepository<ProductDetail, Lo
             where d.id = :id and :quantity > 0 and d.stock >= :quantity
             """)
     int decreaseStock(Long id, int quantity);
+
+    // 주문 취소 시 재고 복구. 차감과 같은 이유로 DB에서 한 번에 더하고 버전도 증가
+    @Transactional
+    @Modifying
+    @Query("update ProductDetail d set d.stock = d.stock + :quantity, d.version = d.version + 1 where d.id = :id")
+    int increaseStock(Long id, int quantity);
 }
