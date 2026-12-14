@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import study.seunghyun.ecommerce.domain.delivery.repository.DeliveryRepository;
 import study.seunghyun.ecommerce.domain.member.domain.Member;
 import study.seunghyun.ecommerce.domain.member.domain.Role;
 import study.seunghyun.ecommerce.domain.member.repository.MemberRepository;
@@ -53,6 +54,7 @@ class OrderPersistenceTest {
     @Autowired MemberRepository memberRepository;
     @Autowired StoreRepository storeRepository;
     @Autowired ProductRepository productRepository;
+    @Autowired DeliveryRepository deliveryRepository;
 
     @Test
     void 주문_조회_취소_후_상품을_삭제해도_주문_기록은_남는다() throws Exception {
@@ -64,6 +66,7 @@ class OrderPersistenceTest {
                 .andExpect(jsonPath("$.data.totalPrice").value(20000))
                 .andExpect(jsonPath("$.data.address").value("서울 집"))
                 .andExpect(jsonPath("$.data.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.data.deliveryStatus").value("READY"))
                 .andReturn().getResponse().getContentAsString(), "$.data.id");
         assertThat(productRepository.findById(product.getId()).orElseThrow().getStock()).isEqualTo(1);
 
@@ -72,7 +75,9 @@ class OrderPersistenceTest {
                 .andExpect(jsonPath("$.data.content[0].items[0].productName").value("셔츠"));
         mvc.perform(post("/api/orders/{orderId}/cancel", orderId).with(asBuyer("history-buyer")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("CANCELED"));
+                .andExpect(jsonPath("$.data.status").value("CANCELED"))
+                .andExpect(jsonPath("$.data.deliveryStatus").isEmpty());
+        assertThat(deliveryRepository.findByOrderId(orderId.longValue())).isEmpty();
         assertThat(productRepository.findById(product.getId()).orElseThrow().getStock()).isEqualTo(3);
 
         Long storeId = product.getStore().getId();
@@ -83,6 +88,30 @@ class OrderPersistenceTest {
         mvc.perform(get("/api/orders/{orderId}", orderId).with(asBuyer("history-buyer")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].productName").value("셔츠"));
+    }
+
+    @Test
+    void 판매자가_배송을_시작하면_구매자는_취소할_수_없고_판매자만_배송완료_처리한다() throws Exception {
+        Product product = productFor("delivery-seller", 3);
+        buyer("delivery-buyer");
+        Integer orderId = JsonPath.read(order("delivery-buyer", product.getId(), 1)
+                .andReturn().getResponse().getContentAsString(), "$.data.id");
+        Long storeId = product.getStore().getId();
+        RequestPostProcessor seller = jwt().jwt(token -> token.subject("delivery-seller"))
+                .authorities(new SimpleGrantedAuthority("ROLE_SELLER"));
+
+        mvc.perform(patch("/api/stores/{storeId}/orders/{orderId}/delivery", storeId, orderId).with(seller)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"SHIPPING\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("SHIPPING"));
+        mvc.perform(post("/api/orders/{orderId}/cancel", orderId).with(asBuyer("delivery-buyer")))
+                .andExpect(status().isConflict());
+        mvc.perform(patch("/api/stores/{storeId}/orders/{orderId}/delivery", storeId, orderId).with(seller)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"DELIVERED\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/orders/{orderId}", orderId).with(asBuyer("delivery-buyer")))
+                .andExpect(jsonPath("$.data.status").value("ORDERED"))
+                .andExpect(jsonPath("$.data.deliveryStatus").value("DELIVERED"));
     }
 
     @Test

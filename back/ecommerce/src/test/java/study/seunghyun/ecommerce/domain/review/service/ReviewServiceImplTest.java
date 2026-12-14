@@ -2,10 +2,10 @@ package study.seunghyun.ecommerce.domain.review.service;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+import study.seunghyun.ecommerce.domain.delivery.domain.DeliveryStatus;
 import study.seunghyun.ecommerce.domain.member.domain.Member;
 import study.seunghyun.ecommerce.domain.member.domain.Role;
 import study.seunghyun.ecommerce.domain.order.domain.Order;
-import study.seunghyun.ecommerce.domain.order.domain.OrderStatus;
 import study.seunghyun.ecommerce.domain.order.repository.OrderRepository;
 import study.seunghyun.ecommerce.domain.review.domain.Review;
 import study.seunghyun.ecommerce.domain.review.dto.ReviewRequest;
@@ -43,8 +43,8 @@ class ReviewServiceImplTest {
     }
 
     void deliver() {
-        order.changeStatus(OrderStatus.SHIPPING);
-        order.changeStatus(OrderStatus.DELIVERED);
+        order.getDelivery().changeStatus(DeliveryStatus.SHIPPING);
+        order.getDelivery().changeStatus(DeliveryStatus.DELIVERED);
     }
 
     @Test

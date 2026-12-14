@@ -32,7 +32,6 @@ class OrderControllerSecurityTest {
 
     String body = "{\"items\":[{\"productId\":10,\"quantity\":2}],\"receiverName\":\"홍길동\",\"receiverPhone\":\"010-1234-5678\"}";
     String updateBody = "{\"address\":\"부산\",\"receiverName\":\"김철수\",\"receiverPhone\":\"01099998888\"}";
-    String statusBody = "{\"status\":\"SHIPPING\"}";
 
     @Test
     void 구매자는_주문을_생성_조회_수정_취소할_수_있다() throws Exception {
@@ -58,16 +57,10 @@ class OrderControllerSecurityTest {
     }
 
     @Test
-    void 판매자는_상점_주문을_조회하고_상태를_바꿀_수_있고_구매자는_403() throws Exception {
+    void 판매자는_상점_주문을_조회할_수_있고_구매자는_403() throws Exception {
         mvc.perform(get("/api/stores/1/orders").with(jwt().authorities(seller))).andExpect(status().isOk());
         mvc.perform(get("/api/stores/1/orders/1").with(jwt().authorities(seller))).andExpect(status().isOk());
-        mvc.perform(patch("/api/stores/1/orders/1/status").with(jwt().authorities(seller))
-                        .contentType(MediaType.APPLICATION_JSON).content(statusBody))
-                .andExpect(status().isOk());
         mvc.perform(get("/api/stores/1/orders").with(jwt().authorities(buyer))).andExpect(status().isForbidden());
-        mvc.perform(patch("/api/stores/1/orders/1/status").with(jwt().authorities(buyer))
-                        .contentType(MediaType.APPLICATION_JSON).content(statusBody))
-                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -77,16 +70,13 @@ class OrderControllerSecurityTest {
     }
 
     @Test
-    void 주문상품이_없거나_수량이_범위를_벗어나거나_없는_상태값이면_400() throws Exception {
+    void 주문상품이_없거나_수량이_범위를_벗어나면_400() throws Exception {
         mvc.perform(post("/api/orders").with(jwt().authorities(buyer)).contentType(MediaType.APPLICATION_JSON)
                         .content(body.replace("[{\"productId\":10,\"quantity\":2}]", "[]")))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         mvc.perform(post("/api/orders").with(jwt().authorities(buyer)).contentType(MediaType.APPLICATION_JSON)
                         .content(body.replace("\"quantity\":2", "\"quantity\":1001")))
-                .andExpect(status().isBadRequest());
-        mvc.perform(patch("/api/stores/1/orders/1/status").with(jwt().authorities(seller))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"UNKNOWN\"}"))
                 .andExpect(status().isBadRequest());
     }
 }

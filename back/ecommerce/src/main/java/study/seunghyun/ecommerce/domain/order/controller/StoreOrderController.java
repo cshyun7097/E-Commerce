@@ -1,6 +1,5 @@
 package study.seunghyun.ecommerce.domain.order.controller;
 
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -8,7 +7,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import study.seunghyun.ecommerce.domain.order.dto.OrderResponse;
-import study.seunghyun.ecommerce.domain.order.dto.OrderStatusRequest;
 import study.seunghyun.ecommerce.domain.order.service.OrderService;
 import study.seunghyun.ecommerce.global.ApiResponse;
 import study.seunghyun.ecommerce.global.PageResponse;
@@ -33,13 +31,5 @@ public class StoreOrderController {
                                                           @PathVariable Long storeId,
                                                           @PathVariable Long orderId) {
         return ResponseEntity.ok(ApiResponse.ok(orderService.getStoreOrder(authentication.getName(), storeId, orderId)));
-    }
-
-    @PatchMapping("/{orderId}/status")
-    public ResponseEntity<ApiResponse<OrderResponse>> changeStatus(Authentication authentication,
-                                                                   @PathVariable Long storeId,
-                                                                   @PathVariable Long orderId,
-                                                                   @RequestBody @Valid OrderStatusRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok(orderService.changeStatus(authentication.getName(), storeId, orderId, request)));
     }
 }

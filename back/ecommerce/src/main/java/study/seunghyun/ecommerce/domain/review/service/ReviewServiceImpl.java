@@ -4,8 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import study.seunghyun.ecommerce.domain.delivery.domain.DeliveryStatus;
 import study.seunghyun.ecommerce.domain.order.domain.Order;
-import study.seunghyun.ecommerce.domain.order.domain.OrderStatus;
 import study.seunghyun.ecommerce.domain.order.repository.OrderRepository;
 import study.seunghyun.ecommerce.domain.review.domain.Review;
 import study.seunghyun.ecommerce.domain.review.dto.ReviewRequest;
@@ -29,7 +29,8 @@ public class ReviewServiceImpl implements ReviewService {
         Order order = orderRepository.findById(request.orderId())
                 .filter(o -> o.isOrderedBy(loginId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_NOT_FOUND));
-        if (order.getStatus() != OrderStatus.DELIVERED) {
+        // 취소된 주문은 배송 현황이 없음(null)
+        if (order.getDelivery() == null || order.getDelivery().getStatus() != DeliveryStatus.DELIVERED) {
             throw new BusinessException(ErrorCode.INVALID_ORDER_STATUS);
         }
         if (reviewRepository.existsByOrderId(order.getId())) {

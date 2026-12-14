@@ -100,13 +100,6 @@ public class OrderServiceImpl implements OrderService {
         return OrderResponse.from(getStoreOwnOrder(loginId, storeId, orderId));
     }
 
-    @Override
-    public OrderResponse changeStatus(String loginId, Long storeId, Long orderId, OrderStatusRequest request) {
-        Order order = getStoreOwnOrder(loginId, storeId, orderId);
-        order.changeStatus(request.status());
-        return OrderResponse.from(order);
-    }
-
     // 판매중지 상품, 비활성 상점의 상품은 주문 불가
     private Product getOrderableProduct(Long productId) {
         return productRepository.findById(productId)
