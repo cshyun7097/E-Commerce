@@ -5,6 +5,8 @@ import './App.css'
 const won = (price) => `${Number(price).toLocaleString('ko-KR')}원`
 const date = (value) => new Date(value).toLocaleDateString('ko-KR')
 const statuses = { READY: '배송 준비 중', SHIPPING: '배송 중', DELIVERED: '배송 완료', CANCELED: '주문 취소' }
+const searchPageSize = 20
+const maxSearchPages = 10000 / searchPageSize // Elasticsearch result window
 
 function useApi(path, revision = 0) {
   const [result, setResult] = useState(null)
@@ -87,10 +89,32 @@ function Catalog({ signedIn, signIn, selectProduct }) {
   const [storePage, setStorePage] = useState(0)
   const [page, setPage] = useState(0)
   const [revision, setRevision] = useState(0)
-  const retry = () => setRevision(revision + 1)
-  const stores = useApi(signedIn ? `/stores?page=${storePage}&size=20` : null, revision)
+  const [searchInput, setSearchInput] = useState('')
+  const [keyword, setKeyword] = useState('')
+  const searching = signedIn && Boolean(keyword)
+  const retry = () => setRevision((current) => current + 1)
+  const stores = useApi(signedIn && !searching ? `/stores?page=${storePage}&size=20` : null, revision)
   const selected = stores.data?.content.find((store) => String(store.id) === storeId) ?? stores.data?.content[0]
-  const products = useApi(selected ? `/products?storeId=${selected.id}&page=${page}&size=12` : null, revision)
+  const searchParams = new URLSearchParams({ keyword, page, size: searchPageSize })
+  const productPath = searching ? `/search/products?${searchParams}` :
+    selected ? `/products?storeId=${selected.id}&page=${page}&size=12` : null
+  const products = useApi(productPath, revision)
+  const productPage = products.data
+  const pagination = searching && productPage?.totalPages > maxSearchPages ? {
+    ...productPage,
+    totalPages: maxSearchPages,
+    hasNext: productPage.hasNext && productPage.page + 1 < maxSearchPages,
+  } : productPage
+
+  function submitSearch(event) {
+    event.preventDefault()
+    const nextKeyword = searchInput.trim()
+    if (!nextKeyword) return
+    setKeyword(nextKeyword)
+    setPage(0)
+    if (nextKeyword === keyword && page === 0) retry()
+  }
+
   return <section className="collection" id="collection">
     <div className="section-heading"><div><span className="eyebrow">THE SHOP</span><h2>컬렉션</h2></div>
       {selected && <label className="store-select">상점<select value={selected.id} onChange={(event) => { setStoreId(event.target.value); setPage(0) }}>
@@ -98,14 +122,21 @@ function Catalog({ signedIn, signIn, selectProduct }) {
       </select></label>}
     </div>
     {!signedIn ? <div className="notice guest"><p>로그인하면 상점별 상품과 사이즈를 볼 수 있어요.</p><button className="primary" onClick={signIn}>로그인하고 둘러보기</button></div> : <>
-      <Feedback result={stores} empty={stores.data?.content.length === 0 && '운영 중인 상점이 없습니다.'} onRetry={retry} />
-      {selected && <>
-        <Feedback result={products} empty={products.data?.content.length === 0 && '이 상점에 등록된 판매 상품이 없습니다.'} onRetry={retry} />
-        <div className="product-grid">{products.data?.content.map((product) => <button className="product" key={product.id} onClick={() => selectProduct(product.id)}>
-          <div className="product-art"><span>MOIRÉ</span><small>{product.code}</small></div>
+      <form className="catalog-search" role="search" onSubmit={submitSearch}>
+        <label>상품 검색<input type="search" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="상품명 또는 상점명" maxLength={100} /></label>
+        <button className="primary" disabled={!searchInput.trim()}>검색</button>
+      </form>
+      {searching ? <div className="search-summary">
+        <h3>‘{keyword}’ 검색 결과{productPage && ` · ${productPage.totalElements.toLocaleString('ko-KR')}개`}</h3>
+        <button className="text-button" onClick={() => { setSearchInput(''); setKeyword(''); setPage(0) }}>검색 초기화</button>
+      </div> : <Feedback result={stores} empty={stores.data?.content.length === 0 && '운영 중인 상점이 없습니다.'} onRetry={retry} />}
+      {(searching || selected) && <>
+        <Feedback result={products} empty={productPage?.content.length === 0 && (searching ? '검색 결과가 없습니다.' : '이 상점에 등록된 판매 상품이 없습니다.')} onRetry={retry} />
+        <div className="product-grid">{productPage?.content.map((product) => <button className="product" key={product.id} onClick={() => selectProduct(product.id)}>
+          <div className="product-art"><span>MOIRÉ</span><small>{searching ? product.storeName : product.code}</small></div>
           <div className="product-caption"><strong>{product.name}</strong><span>{won(product.price)}</span></div>
         </button>)}</div>
-        <Pagination result={products.data} setPage={setPage} />
+        <Pagination result={pagination} setPage={setPage} />
       </>}
       <Pagination result={stores.data} setPage={(next) => { setStoreId(''); setPage(0); setStorePage(next) }} />
     </>}

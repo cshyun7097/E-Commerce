@@ -23,6 +23,11 @@
 .section-heading { display: flex; justify-content: space-between; align-items: end; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid #d7d8cf; margin-bottom: 24px; }
 .section-heading h2 { font-size: clamp(33px, 4vw, 51px); letter-spacing: -.075em; line-height: 1.2; margin-top: 8px; }
 .store-select { min-width: 118px; }
+.catalog-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; max-width: 480px; margin-bottom: 24px; }
+.catalog-search input { min-height: 46px; }
+.search-summary { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.search-summary h3 { overflow-wrap: anywhere; }
+.search-summary button { flex-shrink: 0; }
 .notice { padding: 18px 22px; background: #eeeee7; color: #414739; }
 .guest { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; padding-block: 23px; }
 .announcement { margin-top: 16px; display: flex; align-items: center; justify-content: space-between; }
