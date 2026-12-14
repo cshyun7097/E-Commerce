@@ -21,11 +21,14 @@ public enum ErrorCode {
     STORE_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 상점입니다."),
     PRODUCT_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 상품입니다."),
     ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 주문입니다."),
+    DELIVERY_NOT_FOUND(HttpStatus.NOT_FOUND, "배송 정보가 없습니다."),
     DUPLICATE_LOGIN_ID(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다."),
     DUPLICATE_PRODUCT_CODE(HttpStatus.CONFLICT, "이미 사용 중인 상품코드입니다."),
     PRODUCT_VERSION_CONFLICT(HttpStatus.CONFLICT, "상품이 변경되었습니다. 최신 정보를 확인해 주세요."),
     OUT_OF_STOCK(HttpStatus.CONFLICT, "재고가 부족합니다."),
     INVALID_ORDER_STATUS(HttpStatus.CONFLICT, "현재 주문 상태에서는 처리할 수 없습니다."),
+    INVALID_DELIVERY_STATUS(HttpStatus.CONFLICT, "배송전 → 배송중 → 배송완료 순서로만 변경할 수 있습니다."),
+    DELIVERY_VERSION_CONFLICT(HttpStatus.CONFLICT, "배송 정보가 변경되었습니다. 최신 정보를 확인해 주세요."),
     ALREADY_WITHDRAWN(HttpStatus.CONFLICT, "탈퇴한 회원입니다."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다.");
 

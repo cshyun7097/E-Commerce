@@ -3,6 +3,7 @@ package study.seunghyun.ecommerce.domain.order.service;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
+import study.seunghyun.ecommerce.domain.delivery.domain.DeliveryStatus;
 import study.seunghyun.ecommerce.domain.member.domain.Member;
 import study.seunghyun.ecommerce.domain.member.domain.Role;
 import study.seunghyun.ecommerce.domain.member.repository.MemberRepository;
@@ -74,6 +75,7 @@ class OrderServiceImplTest {
         assertThat(response.totalPrice()).isEqualTo(10000L * 2 + 20000L);
         assertThat(response.items()).extracting(OrderItemResponse::productName).containsExactly("셔츠", "바지");
         assertThat(response.status()).isEqualTo(OrderStatus.ORDERED);
+        assertThat(response.deliveryStatus()).isEqualTo(DeliveryStatus.READY);
         assertThat(response.receiverPhone()).isEqualTo("01012345678");
         assertThat(shirt.getStock()).isEqualTo(3);
         verify(orderRepository).save(any());
@@ -131,18 +133,21 @@ class OrderServiceImplTest {
         service.update("buyer1", 1L, updateRequest);
         assertThat(order.getAddress()).isEqualTo("부산");
 
-        order.changeStatus(OrderStatus.SHIPPING);
+        order.getDelivery().changeStatus(DeliveryStatus.SHIPPING);
         assertThatThrownBy(() -> service.update("buyer1", 1L, updateRequest))
+                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.INVALID_ORDER_STATUS);
+        assertThatThrownBy(() -> service.cancel("buyer1", 1L))
                 .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.INVALID_ORDER_STATUS);
     }
 
     @Test
-    void 취소하면_재고를_되돌리고_기록은_남긴다() {
+    void 취소하면_재고를_되돌리고_배송_현황은_삭제하고_주문_기록은_남긴다() {
         Order order = order();
 
         service.cancel("buyer1", 1L);
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELED);
+        assertThat(order.getDelivery()).isNull();
         assertThat(shirt.getStock()).isEqualTo(5);
         verify(orderRepository, never()).delete(any());
         assertThatThrownBy(() -> service.cancel("buyer1", 1L))
@@ -159,19 +164,6 @@ class OrderServiceImplTest {
                 .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.ORDER_NOT_FOUND);
         assertThatThrownBy(() -> service.cancel("buyer2", 1L))
                 .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.ORDER_NOT_FOUND);
-    }
-
-    @Test
-    void 판매자는_주문됨_배송중_배송완료_순서로만_상태를_바꾼다() {
-        Order order = order();
-
-        assertThatThrownBy(() -> service.changeStatus("seller1", 1L, 1L, new OrderStatusRequest(OrderStatus.DELIVERED)))
-                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.INVALID_ORDER_STATUS);
-        service.changeStatus("seller1", 1L, 1L, new OrderStatusRequest(OrderStatus.SHIPPING));
-        service.changeStatus("seller1", 1L, 1L, new OrderStatusRequest(OrderStatus.DELIVERED));
-        assertThat(order.getStatus()).isEqualTo(OrderStatus.DELIVERED);
-        assertThatThrownBy(() -> service.changeStatus("seller1", 1L, 1L, new OrderStatusRequest(OrderStatus.CANCELED)))
-                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.INVALID_ORDER_STATUS);
     }
 
     @Test
