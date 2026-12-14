@@ -6,6 +6,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.ColumnDefault;
+import study.seunghyun.ecommerce.global.BusinessException;
+import study.seunghyun.ecommerce.global.ErrorCode;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -65,6 +67,13 @@ public class Member {
 
     public boolean isActive() {
         return withdrawal == Withdrawal.ACTIVE;
+    }
+
+    // 탈퇴 후에도 액세스 토큰은 만료 전까지 유효하므로 쓰기 작업 전에 확인
+    public void requireActive() {
+        if (!isActive()) {
+            throw new BusinessException(ErrorCode.ALREADY_WITHDRAWN);
+        }
     }
 
     public boolean isLocked() {

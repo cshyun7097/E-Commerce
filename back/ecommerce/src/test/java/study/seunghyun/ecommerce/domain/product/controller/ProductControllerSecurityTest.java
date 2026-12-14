@@ -31,7 +31,7 @@ class ProductControllerSecurityTest {
     @MockitoBean ProductService productService;
     @MockitoBean UserDetailsService userDetailsService;
 
-    String body = "{\"name\":\"셔츠\",\"code\":\"SH-001\",\"description\":\"흰 셔츠\",\"price\":10000,\"stock\":5}";
+    String body = "{\"name\":\"셔츠\",\"code\":\"SH-001\",\"description\":\"흰 셔츠\",\"price\":10000}";
 
     String updateBody = body.replace("}", ",\"version\":0}");
 

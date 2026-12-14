@@ -12,6 +12,7 @@ import study.seunghyun.ecommerce.domain.member.domain.Role;
 import study.seunghyun.ecommerce.domain.order.domain.Order;
 import study.seunghyun.ecommerce.domain.order.repository.OrderRepository;
 import study.seunghyun.ecommerce.domain.product.domain.Product;
+import study.seunghyun.ecommerce.domain.product.domain.ProductDetail;
 import study.seunghyun.ecommerce.domain.product.repository.ProductRepository;
 import study.seunghyun.ecommerce.domain.product.service.ProductAccess;
 import study.seunghyun.ecommerce.domain.review.domain.Review;
@@ -49,8 +50,8 @@ class ReviewServiceImplTest {
     Store store = Store.builder().name("옷가게").member(seller).build();
     Order order = Order.builder().address("서울").receiverName("홍길동").receiverPhone("01012345678")
             .member(buyer).store(store).build();
-    Product shirt = Product.builder().name("셔츠").code("SH-001").price(10000L).stock(5).store(store).build();
-    Product pants = Product.builder().name("바지").code("PT-001").price(20000L).stock(5).store(store).build();
+    Product shirt = Product.builder().name("셔츠").code("SH-001").price(10000L).store(store).build();
+    Product pants = Product.builder().name("바지").code("PT-001").price(20000L).store(store).build();
 
     {
         ReflectionTestUtils.setField(buyer, "id", 7L);
@@ -60,7 +61,7 @@ class ReviewServiceImplTest {
         ReflectionTestUtils.setField(store, "id", 1L);
         when(storeRepository.findById(1L)).thenReturn(Optional.of(store));
         when(productRepository.findById(10L)).thenReturn(Optional.of(shirt));
-        order.addItem(shirt, 1);
+        order.addItem(ProductDetail.builder().size("M").stock(5).price(10000L).product(shirt).build(), 1);
         when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
         when(reviewRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
     }
@@ -160,5 +161,21 @@ class ReviewServiceImplTest {
         assertThat(service.getStoreReviews("seller1", 1L, latestFirst).content()).hasSize(1);
         assertThatThrownBy(() -> service.getStoreReviews("seller2", 1L, latestFirst))
                 .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.NOT_STORE_OWNER);
+    }
+
+    @Test
+    void 탈퇴한_구매자는_리뷰를_작성_수정_삭제할_수_없다() {
+        deliver();
+        Review review = Review.builder().content("좋아요").member(buyer).order(order).product(shirt).build();
+        when(reviewRepository.findById(5L)).thenReturn(Optional.of(review));
+        buyer.withdraw();
+
+        assertThatThrownBy(() -> service.create("buyer1", request(10L)))
+                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.ALREADY_WITHDRAWN);
+        assertThatThrownBy(() -> service.update("buyer1", 5L, new ReviewUpdateRequest("수정")))
+                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.ALREADY_WITHDRAWN);
+        assertThatThrownBy(() -> service.delete("buyer1", 5L))
+                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.ALREADY_WITHDRAWN);
+        verify(reviewRepository, never()).delete(any());
     }
 }

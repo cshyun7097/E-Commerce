@@ -36,6 +36,8 @@ public enum ErrorCode {
     INVALID_DELIVERY_STATUS(HttpStatus.CONFLICT, "배송전 → 배송중 → 배송완료 순서로만 변경할 수 있습니다."),
     DELIVERY_VERSION_CONFLICT(HttpStatus.CONFLICT, "배송 정보가 변경되었습니다. 최신 정보를 확인해 주세요."),
     ALREADY_WITHDRAWN(HttpStatus.CONFLICT, "탈퇴한 회원입니다."),
+    PENDING_ORDERS_EXIST(HttpStatus.CONFLICT, "배송이 끝나지 않은 주문이 있어 처리할 수 없습니다."),
+    TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다.");
 
     private final HttpStatus status;

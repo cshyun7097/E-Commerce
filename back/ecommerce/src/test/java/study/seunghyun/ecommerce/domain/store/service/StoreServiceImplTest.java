@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import study.seunghyun.ecommerce.domain.member.domain.Member;
 import study.seunghyun.ecommerce.domain.member.domain.Role;
 import study.seunghyun.ecommerce.domain.member.repository.MemberRepository;
+import study.seunghyun.ecommerce.domain.order.repository.OrderRepository;
 import study.seunghyun.ecommerce.domain.store.domain.Store;
 import study.seunghyun.ecommerce.domain.store.dto.StoreCreateRequest;
 import study.seunghyun.ecommerce.domain.store.dto.StoreResponse;
@@ -29,7 +30,9 @@ class StoreServiceImplTest {
 
     StoreRepository storeRepository = mock(StoreRepository.class);
     MemberRepository memberRepository = mock(MemberRepository.class);
-    StoreServiceImpl service = new StoreServiceImpl(storeRepository, memberRepository, new StoreAccess(storeRepository));
+    OrderRepository orderRepository = mock(OrderRepository.class);
+    StoreServiceImpl service = new StoreServiceImpl(storeRepository, memberRepository, new StoreAccess(storeRepository),
+            orderRepository);
 
     Member seller = Member.builder().name("판매자").phoneNumber("01012345678").address("서울")
             .loginId("seller1").password("x").role(Role.SELLER).build();
@@ -67,6 +70,21 @@ class StoreServiceImplTest {
         StoreResponse response = service.delete("seller1", 1L);
         assertThat(response.status()).isEqualTo(StoreStatus.INACTIVE);
         verify(storeRepository, never()).delete(any());
+    }
+
+    @Test
+    void 배송완료_전_주문이_있으면_상점을_삭제하거나_판매자가_탈퇴할_수_없다() {
+        Store store = Store.builder().name("옷가게").member(seller).build();
+        when(storeRepository.findById(1L)).thenReturn(Optional.of(store));
+        when(orderRepository.existsPendingByStoreId(1L)).thenReturn(true);
+        when(orderRepository.existsPendingByStoreMemberId(7L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.delete("seller1", 1L))
+                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.PENDING_ORDERS_EXIST);
+        assertThat(store.isActive()).isTrue();
+        assertThatThrownBy(() -> service.deactivateAllOf(7L))
+                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.PENDING_ORDERS_EXIST);
+        verify(storeRepository, never()).deactivateAllByMemberId(any());
     }
 
     @Test

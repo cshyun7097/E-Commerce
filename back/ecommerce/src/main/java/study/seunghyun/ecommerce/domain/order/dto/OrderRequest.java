@@ -6,7 +6,7 @@ import lombok.Builder;
 
 import java.util.List;
 
-// 가격은 받지 않고 서버가 상품 가격으로 계산. address를 비우면 회원 주소로 배송
+// 가격은 받지 않고 서버가 사이즈별 가격으로 계산. address를 비우면 회원 주소로 배송
 @Builder
 public record OrderRequest(@NotEmpty @Size(max = 50) @Valid List<OrderItemRequest> items,
                            @Size(max = 255) String address,

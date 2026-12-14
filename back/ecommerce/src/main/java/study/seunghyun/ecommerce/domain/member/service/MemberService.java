@@ -8,6 +8,8 @@ public interface MemberService {
 
     MemberResponse signUp(SignUpRequest request);
 
+    MemberResponse getMe(String loginId);
+
     MemberResponse withdraw(String loginId, String password);
 
     MemberResponse update(String loginId, MemberUpdateRequest request);

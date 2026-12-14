@@ -4,7 +4,7 @@ import lombok.Builder;
 import study.seunghyun.ecommerce.domain.product.domain.Product;
 
 @Builder
-public record ProductResponse(Long id, String name, String code, String description, long price, int stock,
+public record ProductResponse(Long id, String name, String code, String description, long price,
                               Long storeId, long version) {
 
     public static ProductResponse from(Product product) {
@@ -14,7 +14,6 @@ public record ProductResponse(Long id, String name, String code, String descript
                 .code(product.getCode())
                 .description(product.getDescription())
                 .price(product.getPrice())
-                .stock(product.getStock())
                 .storeId(product.getStore().getId())
                 .version(product.getVersion())
                 .build();
