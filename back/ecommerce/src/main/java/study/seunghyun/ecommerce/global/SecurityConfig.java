@@ -87,6 +87,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/stores").hasAnyRole("BUYER", "SELLER")
                         .requestMatchers("/api/stores/**").hasRole("SELLER")
                         .requestMatchers("/api/orders/**").hasRole("BUYER")
+                        .requestMatchers("/api/reviews/**").hasRole("BUYER")
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(entryPoint)
