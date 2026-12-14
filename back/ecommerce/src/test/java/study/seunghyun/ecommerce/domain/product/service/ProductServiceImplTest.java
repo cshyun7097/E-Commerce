@@ -10,6 +10,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import study.seunghyun.ecommerce.domain.member.domain.Member;
 import study.seunghyun.ecommerce.domain.member.domain.Role;
 import study.seunghyun.ecommerce.domain.product.domain.Product;
+import study.seunghyun.ecommerce.domain.product.domain.ProductStatus;
 import study.seunghyun.ecommerce.domain.product.dto.ProductRequest;
 import study.seunghyun.ecommerce.domain.product.dto.ProductResponse;
 import study.seunghyun.ecommerce.domain.product.dto.ProductUpdateRequest;
@@ -38,9 +39,9 @@ class ProductServiceImplTest {
     Member seller = Member.builder().name("판매자").phoneNumber("01012345678").address("서울")
             .loginId("seller1").password("x").role(Role.SELLER).build();
     Store store = Store.builder().name("옷가게").member(seller).build();
-    ProductRequest request = ProductRequest.builder().name("셔츠").code("SH-001").description("흰 셔츠").build();
+    ProductRequest request = ProductRequest.builder().name("셔츠").code("SH-001").description("흰 셔츠").price(10000L).stock(5).build();
 
-    ProductUpdateRequest updateRequest = new ProductUpdateRequest("셔츠", "SH-001", "흰 셔츠", 0L);
+    ProductUpdateRequest updateRequest = new ProductUpdateRequest("셔츠", "SH-001", "흰 셔츠", 10000L, 5, 0L);
 
     {
         ReflectionTestUtils.setField(store, "id", 1L);
@@ -149,7 +150,7 @@ class ProductServiceImplTest {
     @Test
     void 목록은_내_상점의_상품만_최신순으로_조회하고_클라이언트_정렬은_무시한다() {
         PageRequest expected = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "id"));
-        when(productRepository.findByStoreId(1L, expected))
+        when(productRepository.findByStoreIdAndStatus(1L, ProductStatus.ON_SALE, expected))
                 .thenReturn(new PageImpl<>(List.of(Product.builder().name("셔츠").code("SH-001").store(store).build()), expected, 1));
 
         PageResponse<ProductResponse> response = service.getProducts("seller1", 1L, PageRequest.of(0, 20, Sort.by("store.member.password")));
@@ -165,7 +166,7 @@ class ProductServiceImplTest {
                 .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.NOT_STORE_OWNER);
         assertThatThrownBy(() -> service.get("seller2", 1L, 10L))
                 .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.NOT_STORE_OWNER);
-        verify(productRepository, never()).findByStoreId(any(), any());
+        verify(productRepository, never()).findByStoreIdAndStatus(any(), any(), any());
     }
 
     @Test
@@ -190,11 +191,14 @@ class ProductServiceImplTest {
     }
 
     @Test
-    void 상품을_삭제한다() {
+    void 상품을_삭제하면_행은_남기고_판매중지한다() {
         Product product = product("SH-001");
 
         service.delete("seller1", 1L, 10L);
 
-        verify(productRepository).delete(product);
+        assertThat(product.isOnSale()).isFalse();
+        verify(productRepository, never()).delete(any());
+        assertThatThrownBy(() -> service.get("seller1", 1L, 10L))
+                .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
     }
 }

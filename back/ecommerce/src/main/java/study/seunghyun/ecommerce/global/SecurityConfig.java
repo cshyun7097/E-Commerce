@@ -86,6 +86,7 @@ public class SecurityConfig {
                         // 순서 중요: 목록 조회 규칙이 SELLER 규칙보다 먼저 와야 함
                         .requestMatchers(HttpMethod.GET, "/api/stores").hasAnyRole("BUYER", "SELLER")
                         .requestMatchers("/api/stores/**").hasRole("SELLER")
+                        .requestMatchers("/api/orders/**").hasRole("BUYER")
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(entryPoint)
