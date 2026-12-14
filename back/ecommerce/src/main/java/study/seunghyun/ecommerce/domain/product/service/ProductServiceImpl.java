@@ -1,6 +1,7 @@
 package study.seunghyun.ecommerce.domain.product.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Pageable;
@@ -12,6 +13,7 @@ import study.seunghyun.ecommerce.domain.product.dto.ProductRequest;
 import study.seunghyun.ecommerce.domain.product.dto.ProductResponse;
 import study.seunghyun.ecommerce.domain.product.dto.ProductUpdateRequest;
 import study.seunghyun.ecommerce.domain.product.repository.ProductRepository;
+import study.seunghyun.ecommerce.domain.search.event.ProductChangedEvent;
 import study.seunghyun.ecommerce.domain.store.domain.Store;
 import study.seunghyun.ecommerce.domain.store.service.StoreAccess;
 import study.seunghyun.ecommerce.global.BusinessException;
@@ -27,6 +29,7 @@ public class ProductServiceImpl implements ProductService {
     private final ProductRepository productRepository;
     private final StoreAccess storeAccess;
     private final ProductAccess productAccess;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public ProductResponse create(String loginId, Long storeId, ProductRequest request) {
@@ -42,7 +45,9 @@ public class ProductServiceImpl implements ProductService {
                 .store(store)
                 .build();
         try {
-            return ProductResponse.from(productRepository.save(product));
+            Product saved = productRepository.save(product);
+            eventPublisher.publishEvent(new ProductChangedEvent(saved.getId()));
+            return ProductResponse.from(saved);
         } catch (DataIntegrityViolationException e) {
             // 동시 등록으로 existsByStoreIdAndCode 검사를 통과한 중복 코드 (store_id, code unique 제약)
             throw new BusinessException(ErrorCode.DUPLICATE_PRODUCT_CODE);
@@ -71,6 +76,7 @@ public class ProductServiceImpl implements ProductService {
             // 동시 수정으로 중복 검사를 통과한 중복 코드
             throw new BusinessException(ErrorCode.DUPLICATE_PRODUCT_CODE);
         }
+        eventPublisher.publishEvent(new ProductChangedEvent(productId));
         return ProductResponse.from(product);
     }
 
@@ -99,6 +105,7 @@ public class ProductServiceImpl implements ProductService {
         // 주문 기록이 상품을 참조하므로 실제 삭제 대신 판매중지
         productAccess.requireOwnedProduct(loginId, storeId, productId).stopSale();
         flushChanges();
+        eventPublisher.publishEvent(new ProductChangedEvent(productId));
     }
 
     private PageResponse<ProductResponse> findOnSale(Long storeId, Pageable pageable) {

@@ -1,6 +1,7 @@
 package study.seunghyun.ecommerce.domain.store.service;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import study.seunghyun.ecommerce.domain.member.domain.Member;
 import study.seunghyun.ecommerce.domain.member.domain.Role;
 import study.seunghyun.ecommerce.domain.member.repository.MemberRepository;
@@ -32,7 +33,7 @@ class StoreServiceImplTest {
     MemberRepository memberRepository = mock(MemberRepository.class);
     OrderRepository orderRepository = mock(OrderRepository.class);
     StoreServiceImpl service = new StoreServiceImpl(storeRepository, memberRepository, new StoreAccess(storeRepository),
-            orderRepository);
+            orderRepository, mock(ApplicationEventPublisher.class));
 
     Member seller = Member.builder().name("판매자").phoneNumber("01012345678").address("서울")
             .loginId("seller1").password("x").role(Role.SELLER).build();

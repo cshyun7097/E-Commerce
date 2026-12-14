@@ -1,6 +1,7 @@
 package study.seunghyun.ecommerce.domain.product.service;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageImpl;
@@ -36,7 +37,7 @@ class ProductServiceImplTest {
     StoreRepository storeRepository = mock(StoreRepository.class);
     StoreAccess storeAccess = new StoreAccess(storeRepository);
     ProductServiceImpl service = new ProductServiceImpl(productRepository, storeAccess,
-            new ProductAccess(productRepository, storeAccess));
+            new ProductAccess(productRepository, storeAccess), mock(ApplicationEventPublisher.class));
 
     Member seller = Member.builder().name("판매자").phoneNumber("01012345678").address("서울")
             .loginId("seller1").password("x").role(Role.SELLER).build();

@@ -1,0 +1,28 @@
+{
+  "analysis": {
+    "tokenizer": {
+      "korean_tokenizer": {
+        "type": "nori_tokenizer",
+        "decompound_mode": "mixed"
+      },
+      "bigram_tokenizer": {
+        "type": "ngram",
+        "min_gram": 2,
+        "max_gram": 2,
+        "token_chars": ["letter", "digit"]
+      }
+    },
+    "analyzer": {
+      "korean": {
+        "type": "custom",
+        "tokenizer": "korean_tokenizer",
+        "filter": ["lowercase"]
+      },
+      "bigram": {
+        "type": "custom",
+        "tokenizer": "bigram_tokenizer",
+        "filter": ["lowercase"]
+      }
+    }
+  }
+}
