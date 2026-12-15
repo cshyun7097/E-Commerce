@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api, hasSession, saveSession } from './api'
+import { Feedback, Pagination } from './Feedback'
+import { MyPage } from './MyPage'
+import { useApi } from './useApi'
 import './App.css'
 
 const won = (price) => `${Number(price).toLocaleString('ko-KR')}원`
@@ -7,36 +10,6 @@ const date = (value) => new Date(value).toLocaleDateString('ko-KR')
 const statuses = { READY: '배송 준비 중', SHIPPING: '배송 중', DELIVERED: '배송 완료', CANCELED: '주문 취소' }
 const searchPageSize = 20
 const maxSearchPages = 10000 / searchPageSize // Elasticsearch result window
-
-function useApi(path, revision = 0, isPublic = false) {
-  const [result, setResult] = useState(null)
-  useEffect(() => {
-    if (!path) return
-    const controller = new AbortController()
-    api(path, { public: isPublic, signal: controller.signal }).then((data) => {
-      if (!controller.signal.aborted) setResult({ path, revision, data })
-    }).catch((error) => {
-      if (!controller.signal.aborted) setResult({ path, revision, error: error.message })
-    })
-    return () => controller.abort()
-  }, [path, revision, isPublic])
-  return result?.path === path && result?.revision === revision ? result : {}
-}
-
-function Feedback({ result, empty, onRetry }) {
-  if (result.error) return <p className="notice" role="alert">{result.error} {onRetry && <button className="text-button" onClick={onRetry}>다시 시도</button>}</p>
-  if (!result.data) return <p className="notice" role="status">불러오는 중…</p>
-  return empty ? <p className="notice">{empty}</p> : null
-}
-
-function Pagination({ result, setPage }) {
-  if (!result || result.totalPages <= 1) return null
-  return <nav className="pagination" aria-label="페이지">
-    <button disabled={!result.page} onClick={() => setPage(result.page - 1)}>이전</button>
-    <span>{result.page + 1} / {result.totalPages}</span>
-    <button disabled={!result.hasNext} onClick={() => setPage(result.page + 1)}>다음</button>
-  </nav>
-}
 
 function Dialog({ title, close, children }) {
   const [element, setElement] = useState(null)
@@ -274,7 +247,17 @@ export default function App() {
   const profile = useApi(signedIn ? '/members/me' : null, revision)
   const member = profile.data
   const canBuy = member?.role === 'BUYER'
+  const myPageOpen = signedIn && panel === 'mypage'
   const close = () => setPanel(null)
+  const refreshProfile = () => setRevision((current) => current + 1)
+
+  function passwordChanged() {
+    saveSession(null)
+    setSignedIn(false)
+    setCart([])
+    close()
+    setMessage('비밀번호를 변경했습니다. 새 비밀번호로 다시 로그인해 주세요.')
+  }
 
   useEffect(() => {
     function expire() {
@@ -314,9 +297,10 @@ export default function App() {
 
   return <>
     <header className="header"><div className="header-inner">
-      <a className="wordmark" href="#">MOIRÉ<span>.</span></a>
-      <nav aria-label="주 메뉴"><a href="#collection">컬렉션</a>
+      <a className="wordmark" href="#" onClick={close}>MOIRÉ<span>.</span></a>
+      <nav aria-label="주 메뉴"><a href="#collection" onClick={close}>컬렉션</a>
         {canBuy && <button onClick={() => setPanel('orders')}>주문 내역</button>}
+        {signedIn && <button aria-current={myPageOpen ? 'page' : undefined} onClick={() => setPanel('mypage')}>마이페이지</button>}
       </nav>
       <div className="account-actions">
         {signedIn ? <button onClick={logout}>로그아웃</button> : <button onClick={() => setPanel('account')}>로그인</button>}
@@ -324,15 +308,17 @@ export default function App() {
       </div>
     </div></header>
     <main>
-      <section className="hero">
-        <div className="hero-copy"><span className="eyebrow"><i /> MOIRÉ STUDIO</span><h1>Everyday<br /><em>Layers.</em></h1><p>매일의 옷장에 자연스럽게 포개지는 옷.</p><a className="primary hero-link" href="#collection">컬렉션 둘러보기 <span aria-hidden="true">↗</span></a></div>
-        <div className="hero-image" role="img" aria-label="차분한 색감의 재킷과 코트를 입은 두 모델" />
-      </section>
       {message && <p className="notice announcement" role="status">{message}<button className="icon-button" aria-label="알림 닫기" onClick={() => setMessage('')}>×</button></p>}
-      {profile.error && <Feedback result={profile} onRetry={() => setRevision(revision + 1)} />}
-      <Catalog selectProduct={setPanel} />
+      {myPageOpen ? <MyPage profile={profile} onRefresh={refreshProfile} onPasswordChanged={passwordChanged} /> : <>
+        <section className="hero">
+          <div className="hero-copy"><span className="eyebrow"><i /> MOIRÉ STUDIO</span><h1>Everyday<br /><em>Layers.</em></h1><p>매일의 옷장에 자연스럽게 포개지는 옷.</p><a className="primary hero-link" href="#collection">컬렉션 둘러보기 <span aria-hidden="true">↗</span></a></div>
+          <div className="hero-image" role="img" aria-label="차분한 색감의 재킷과 코트를 입은 두 모델" />
+        </section>
+        {profile.error && <Feedback result={profile} onRetry={refreshProfile} />}
+        <Catalog selectProduct={setPanel} />
+      </>}
     </main>
-    <footer><a className="wordmark" href="#">MOIRÉ<span>.</span></a><a href="#collection">컬렉션</a></footer>
+    <footer><a className="wordmark" href="#" onClick={close}>MOIRÉ<span>.</span></a><a href="#collection" onClick={close}>컬렉션</a></footer>
     {panel === 'account' && <Account close={close} onLogin={() => { setRevision(revision + 1); setSignedIn(true); setMessage(''); close() }} />}
     {typeof panel === 'number' && <Product key={panel} id={panel} close={close} signedIn={signedIn} signIn={() => setPanel('account')} canBuy={canBuy} add={add} />}
     {panel === 'cart' && canBuy && <Cart items={cart} setItems={setCart} member={member} close={close} ordered={(order) => {

@@ -65,6 +65,16 @@ public class StoreServiceImpl implements StoreService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public PageResponse<StoreResponse> getMyActiveStores(String loginId, Pageable pageable) {
+        Member member = memberRepository.findByLoginId(loginId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MEMBER_NOT_FOUND));
+        member.requireActive();
+        return PageResponse.from(storeRepository.findByMemberIdAndStatus(member.getId(), StoreStatus.ACTIVE,
+                Paging.latestFirst(pageable)).map(StoreResponse::from));
+    }
+
+    @Override
     public void deactivateAllOf(Long memberId) {
         if (orderRepository.existsPendingByStoreMemberId(memberId)) {
             throw new BusinessException(ErrorCode.PENDING_ORDERS_EXIST);

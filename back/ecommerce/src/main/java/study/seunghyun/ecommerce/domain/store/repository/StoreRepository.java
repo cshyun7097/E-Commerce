@@ -14,6 +14,8 @@ public interface StoreRepository extends JpaRepository<Store, Long> {
 
     Page<Store> findByStatus(StoreStatus status, Pageable pageable);
 
+    Page<Store> findByMemberIdAndStatus(Long memberId, StoreStatus status, Pageable pageable);
+
     @Query("select s.id from Store s where s.member.id = :memberId")
     List<Long> findIdsByMemberId(Long memberId);
 

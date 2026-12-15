@@ -34,6 +34,12 @@ public class StoreController {
         return ResponseEntity.ok(ApiResponse.ok(response));
     }
 
+    @GetMapping("/mine")
+    public ResponseEntity<ApiResponse<PageResponse<StoreResponse>>> listMine(
+            Authentication authentication, @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(ApiResponse.ok(storeService.getMyActiveStores(authentication.getName(), pageable)));
+    }
+
     @DeleteMapping("/{storeId}")
     public ResponseEntity<ApiResponse<StoreResponse>> delete(Authentication authentication,
                                                              @PathVariable Long storeId) {

@@ -15,5 +15,7 @@ public interface StoreService {
 
     PageResponse<StoreResponse> getActiveStores(Pageable pageable);
 
+    PageResponse<StoreResponse> getMyActiveStores(String loginId, Pageable pageable);
+
     void deactivateAllOf(Long memberId);
 }

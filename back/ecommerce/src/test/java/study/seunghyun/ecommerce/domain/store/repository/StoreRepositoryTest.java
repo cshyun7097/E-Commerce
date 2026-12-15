@@ -54,4 +54,21 @@ class StoreRepositoryTest {
         assertThat(active.getContent()).extracting(Store::getName).containsExactly("C");
         assertThat(active.getTotalElements()).isEqualTo(1);
     }
+
+    @Test
+    void 내_가게_목록에는_판매자_본인의_활성_가게만_포함된다() {
+        Member owner = seller("owner");
+        Member other = seller("other");
+        repository.save(Store.builder().name("내 가게").member(owner).build());
+        Store inactive = Store.builder().name("삭제한 가게").member(owner).build();
+        inactive.deactivate();
+        repository.save(inactive);
+        repository.save(Store.builder().name("다른 판매자 가게").member(other).build());
+        em.flush();
+        em.clear();
+
+        Page<Store> stores = repository.findByMemberIdAndStatus(owner.getId(), StoreStatus.ACTIVE,
+                PageRequest.of(0, 20));
+        assertThat(stores.getContent()).extracting(Store::getName).containsExactly("내 가게");
+    }
 }

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -13,6 +14,7 @@ import study.seunghyun.ecommerce.domain.store.service.StoreService;
 import study.seunghyun.ecommerce.global.GlobalExceptionHandler;
 import study.seunghyun.ecommerce.global.SecurityConfig;
 
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -56,6 +58,17 @@ class StoreControllerSecurityTest {
                 .andExpect(status().isOk());
         mvc.perform(get("/api/stores").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_SELLER"))))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void 내_가게는_로그인한_판매자만_조회할_수_있다() throws Exception {
+        mvc.perform(get("/api/stores/mine")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/stores/mine").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_BUYER"))))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/stores/mine").with(jwt().jwt(token -> token.subject("seller1"))
+                        .authorities(new SimpleGrantedAuthority("ROLE_SELLER"))))
+                .andExpect(status().isOk());
+        verify(storeService).getMyActiveStores("seller1", PageRequest.of(0, 20));
     }
 
     @Test
