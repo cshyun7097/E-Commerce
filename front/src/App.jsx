@@ -8,18 +8,18 @@ const statuses = { READY: '배송 준비 중', SHIPPING: '배송 중', DELIVERED
 const searchPageSize = 20
 const maxSearchPages = 10000 / searchPageSize // Elasticsearch result window
 
-function useApi(path, revision = 0) {
+function useApi(path, revision = 0, isPublic = false) {
   const [result, setResult] = useState(null)
   useEffect(() => {
     if (!path) return
     const controller = new AbortController()
-    api(path, { signal: controller.signal }).then((data) => {
+    api(path, { public: isPublic, signal: controller.signal }).then((data) => {
       if (!controller.signal.aborted) setResult({ path, revision, data })
     }).catch((error) => {
       if (!controller.signal.aborted) setResult({ path, revision, error: error.message })
     })
     return () => controller.abort()
-  }, [path, revision])
+  }, [path, revision, isPublic])
   return result?.path === path && result?.revision === revision ? result : {}
 }
 
@@ -53,11 +53,14 @@ function Account({ close, onLogin }) {
   const [error, setError] = useState('')
   async function submit(event) {
     event.preventDefault()
-    const fields = Object.fromEntries(new FormData(event.currentTarget))
+    const { accountType, ...fields } = Object.fromEntries(new FormData(event.currentTarget))
     setBusy(true)
     setError('')
     try {
-      if (signup) await api('/members/signup', { public: true, method: 'POST', body: { ...fields, role: 'BUYER' } })
+      if (signup) {
+        await api(`/members/signup/${accountType}`, { public: true, method: 'POST', body: fields })
+        setSignup(false)
+      }
       const session = await api('/members/login', { public: true, method: 'POST', body: { loginId: fields.loginId, password: fields.password } })
       saveSession(session)
       onLogin()
@@ -70,6 +73,11 @@ function Account({ close, onLogin }) {
   return <Dialog title={signup ? '회원가입' : '로그인'} close={() => !busy && close()}>
     <form className="form" onSubmit={submit}>
       {signup && <>
+        <label>가입 유형<select name="accountType" required defaultValue="">
+          <option value="" disabled>구매자 또는 판매자를 선택해 주세요</option>
+          <option value="buyer">구매자</option>
+          <option value="seller">판매자</option>
+        </select></label>
         <label>이름<input name="name" required maxLength={50} autoComplete="name" /></label>
         <label>휴대전화<input name="phoneNumber" type="tel" required pattern="01[0-9]-?[0-9]{3,4}-?[0-9]{4}" autoComplete="tel" /></label>
         <label>주소<input name="address" required maxLength={255} autoComplete="street-address" /></label>
@@ -84,21 +92,21 @@ function Account({ close, onLogin }) {
   </Dialog>
 }
 
-function Catalog({ signedIn, signIn, selectProduct }) {
+function Catalog({ selectProduct }) {
   const [storeId, setStoreId] = useState('')
   const [storePage, setStorePage] = useState(0)
   const [page, setPage] = useState(0)
   const [revision, setRevision] = useState(0)
   const [searchInput, setSearchInput] = useState('')
   const [keyword, setKeyword] = useState('')
-  const searching = signedIn && Boolean(keyword)
+  const searching = Boolean(keyword)
   const retry = () => setRevision((current) => current + 1)
-  const stores = useApi(signedIn && !searching ? `/stores?page=${storePage}&size=20` : null, revision)
+  const stores = useApi(searching ? null : `/stores?page=${storePage}&size=20`, revision, true)
   const selected = stores.data?.content.find((store) => String(store.id) === storeId) ?? stores.data?.content[0]
   const searchParams = new URLSearchParams({ keyword, page, size: searchPageSize })
   const productPath = searching ? `/search/products?${searchParams}` :
     selected ? `/products?storeId=${selected.id}&page=${page}&size=12` : null
-  const products = useApi(productPath, revision)
+  const products = useApi(productPath, revision, true)
   const productPage = products.data
   const pagination = searching && productPage?.totalPages > maxSearchPages ? {
     ...productPage,
@@ -121,35 +129,33 @@ function Catalog({ signedIn, signIn, selectProduct }) {
         {stores.data.content.map((store) => <option key={store.id} value={store.id}>{store.name}</option>)}
       </select></label>}
     </div>
-    {!signedIn ? <div className="notice guest"><p>로그인하면 상점별 상품과 사이즈를 볼 수 있어요.</p><button className="primary" onClick={signIn}>로그인하고 둘러보기</button></div> : <>
-      <form className="catalog-search" role="search" onSubmit={submitSearch}>
-        <label>상품 검색<input type="search" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="상품명 또는 상점명" maxLength={100} /></label>
-        <button className="primary" disabled={!searchInput.trim()}>검색</button>
-      </form>
-      {searching ? <div className="search-summary">
-        <h3>‘{keyword}’ 검색 결과{productPage && ` · ${productPage.totalElements.toLocaleString('ko-KR')}개`}</h3>
-        <button className="text-button" onClick={() => { setSearchInput(''); setKeyword(''); setPage(0) }}>검색 초기화</button>
-      </div> : <Feedback result={stores} empty={stores.data?.content.length === 0 && '운영 중인 상점이 없습니다.'} onRetry={retry} />}
-      {(searching || selected) && <>
-        <Feedback result={products} empty={productPage?.content.length === 0 && (searching ? '검색 결과가 없습니다.' : '이 상점에 등록된 판매 상품이 없습니다.')} onRetry={retry} />
-        <div className="product-grid">{productPage?.content.map((product) => <button className="product" key={product.id} onClick={() => selectProduct(product.id)}>
-          <div className="product-art"><span>MOIRÉ</span><small>{searching ? product.storeName : product.code}</small></div>
-          <div className="product-caption"><strong>{product.name}</strong><span>{won(product.price)}</span></div>
-        </button>)}</div>
-        <Pagination result={pagination} setPage={setPage} />
-      </>}
-      <Pagination result={stores.data} setPage={(next) => { setStoreId(''); setPage(0); setStorePage(next) }} />
+    <form className="catalog-search" role="search" onSubmit={submitSearch}>
+      <label>상품 검색<input type="search" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder="상품명 또는 상점명" maxLength={100} /></label>
+      <button className="primary" disabled={!searchInput.trim()}>검색</button>
+    </form>
+    {searching ? <div className="search-summary">
+      <h3>‘{keyword}’ 검색 결과{productPage && ` · ${productPage.totalElements.toLocaleString('ko-KR')}개`}</h3>
+      <button className="text-button" onClick={() => { setSearchInput(''); setKeyword(''); setPage(0) }}>검색 초기화</button>
+    </div> : <Feedback result={stores} empty={stores.data?.content.length === 0 && '운영 중인 상점이 없습니다.'} onRetry={retry} />}
+    {(searching || selected) && <>
+      <Feedback result={products} empty={productPage?.content.length === 0 && (searching ? '검색 결과가 없습니다.' : '이 상점에 등록된 판매 상품이 없습니다.')} onRetry={retry} />
+      <div className="product-grid">{productPage?.content.map((product) => <button className="product" key={product.id} onClick={() => selectProduct(product.id)}>
+        <div className="product-art"><span>MOIRÉ</span><small>{searching ? product.storeName : product.code}</small></div>
+        <div className="product-caption"><strong>{product.name}</strong><span>{won(product.price)}</span></div>
+      </button>)}</div>
+      <Pagination result={pagination} setPage={setPage} />
     </>}
+    <Pagination result={stores.data} setPage={(next) => { setStoreId(''); setPage(0); setStorePage(next) }} />
   </section>
 }
 
-function Product({ id, close, canBuy, add }) {
+function Product({ id, close, signedIn, signIn, canBuy, add }) {
   const [detailId, setDetailId] = useState('')
   const [reviewPage, setReviewPage] = useState(0)
   const [error, setError] = useState('')
-  const product = useApi(`/products/${id}`)
-  const details = useApi(`/products/${id}/details`)
-  const reviews = useApi(`/products/${id}/reviews?page=${reviewPage}&size=5`)
+  const product = useApi(`/products/${id}`, 0, true)
+  const details = useApi(`/products/${id}/details`, 0, true)
+  const reviews = useApi(`/products/${id}/reviews?page=${reviewPage}&size=5`, 0, true)
   const selected = details.data?.find((detail) => String(detail.id) === detailId)
   return <Dialog title={product.data?.name ?? '상품 상세'} close={close}>
     <Feedback result={product} />
@@ -165,7 +171,8 @@ function Product({ id, close, canBuy, add }) {
       if (failure) setError(failure)
       else close()
     }}>장바구니에 담기</button>
-    {!canBuy && <small>구매자 계정으로 주문할 수 있습니다.</small>}
+    {!signedIn ? <button className="text-button" onClick={signIn}>로그인하고 주문하기</button> :
+      !canBuy && <small>구매자 계정으로 주문할 수 있습니다.</small>}
     <div className="reviews"><h3>상품 후기</h3>
       <Feedback result={reviews} empty={reviews.data?.content.length === 0 && '아직 등록된 후기가 없습니다.'} />
       {reviews.data?.content.map((review) => <article key={review.id}><small>{review.memberName} · {date(review.createdAt)}</small><p>{review.content}</p></article>)}
@@ -323,11 +330,11 @@ export default function App() {
       </section>
       {message && <p className="notice announcement" role="status">{message}<button className="icon-button" aria-label="알림 닫기" onClick={() => setMessage('')}>×</button></p>}
       {profile.error && <Feedback result={profile} onRetry={() => setRevision(revision + 1)} />}
-      <Catalog key={revision} signedIn={signedIn} signIn={() => setPanel('account')} selectProduct={setPanel} />
+      <Catalog selectProduct={setPanel} />
     </main>
     <footer><a className="wordmark" href="#">MOIRÉ<span>.</span></a><a href="#collection">컬렉션</a></footer>
     {panel === 'account' && <Account close={close} onLogin={() => { setRevision(revision + 1); setSignedIn(true); setMessage(''); close() }} />}
-    {signedIn && typeof panel === 'number' && <Product key={panel} id={panel} close={close} canBuy={canBuy} add={add} />}
+    {typeof panel === 'number' && <Product key={panel} id={panel} close={close} signedIn={signedIn} signIn={() => setPanel('account')} canBuy={canBuy} add={add} />}
     {panel === 'cart' && canBuy && <Cart items={cart} setItems={setCart} member={member} close={close} ordered={(order) => {
       setCart([])
       setMessage(`주문 #${order.id}이 접수되었습니다.`)
