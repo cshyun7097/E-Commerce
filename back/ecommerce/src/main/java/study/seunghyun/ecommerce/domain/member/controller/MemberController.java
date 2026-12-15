@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import study.seunghyun.ecommerce.domain.member.domain.Role;
 import study.seunghyun.ecommerce.domain.member.dto.LoginRequest;
 import study.seunghyun.ecommerce.domain.member.dto.MemberResponse;
 import study.seunghyun.ecommerce.domain.member.dto.MemberUpdateRequest;
@@ -24,9 +25,14 @@ public class MemberController {
     private final MemberService memberService;
     private final AuthService authService;
 
-    @PostMapping("/signup")
-    public ResponseEntity<ApiResponse<MemberResponse>> signUp(@RequestBody @Valid SignUpRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok(memberService.signUp(request)));
+    @PostMapping("/signup/buyer")
+    public ResponseEntity<ApiResponse<MemberResponse>> signUpBuyer(@RequestBody @Valid SignUpRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(memberService.signUp(request, Role.BUYER)));
+    }
+
+    @PostMapping("/signup/seller")
+    public ResponseEntity<ApiResponse<MemberResponse>> signUpSeller(@RequestBody @Valid SignUpRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok(memberService.signUp(request, Role.SELLER)));
     }
 
     @PostMapping("/login")

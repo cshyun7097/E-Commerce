@@ -22,7 +22,7 @@ public record ReviewResponse(Long id, String content, Long memberId, String memb
                 .build();
     }
 
-    // 로그인한 누구나 보는 정보라 이름은 첫 글자와 (3글자 이상이면) 마지막 글자만 노출: 홍길동 → 홍*동, 홍길 → 홍*
+    // 이름은 첫 글자와 (3글자 이상이면) 마지막 글자만 노출: 홍길동 → 홍*동, 홍길 → 홍*
     static String mask(String name) {
         if (name.length() <= 1) {
             return "*";

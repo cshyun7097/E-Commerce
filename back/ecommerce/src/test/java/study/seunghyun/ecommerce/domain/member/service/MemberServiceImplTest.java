@@ -42,10 +42,10 @@ class MemberServiceImplTest {
         when(repository.findByLoginId("hong123")).thenReturn(Optional.of(member));
     }
 
-    SignUpRequest signUpRequest(Role role) {
+    SignUpRequest signUpRequest() {
         return SignUpRequest.builder()
                 .name("홍길동").phoneNumber("010-1234-5678").address("서울")
-                .loginId("hong123").password("password1").role(role)
+                .loginId("hong123").password("password1")
                 .build();
     }
 
@@ -53,11 +53,12 @@ class MemberServiceImplTest {
     void 회원가입시_비밀번호를_암호화해서_저장한다() {
         when(repository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        service.signUp(signUpRequest(Role.SELLER));
+        service.signUp(signUpRequest(), Role.SELLER);
 
         verify(repository).saveAndFlush(argThat(m -> !m.getPassword().equals("password1")
                 && encoder.matches("password1", m.getPassword())
                 && m.getPhoneNumber().equals("01012345678")
+                && m.getRole() == Role.SELLER
                 && m.getWithdrawal() == Withdrawal.ACTIVE));
     }
 
@@ -66,7 +67,7 @@ class MemberServiceImplTest {
         when(repository.existsByLoginId("hong123")).thenReturn(true);
 
         assertThatThrownBy(() -> service.signUp(
-                signUpRequest(Role.BUYER)))
+                signUpRequest(), Role.BUYER))
                 .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.DUPLICATE_LOGIN_ID);
     }
 
@@ -135,7 +136,7 @@ class MemberServiceImplTest {
     void 동시_가입으로_DB_unique_제약에_걸려도_중복_아이디로_응답한다() {
         when(repository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicate"));
 
-        assertThatThrownBy(() -> service.signUp(signUpRequest(Role.BUYER)))
+        assertThatThrownBy(() -> service.signUp(signUpRequest(), Role.BUYER))
                 .isInstanceOf(BusinessException.class).extracting("errorCode").isEqualTo(ErrorCode.DUPLICATE_LOGIN_ID);
     }
 }

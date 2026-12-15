@@ -27,7 +27,7 @@ public class MemberServiceImpl implements MemberService {
     private final StoreService storeService;
 
     @Override
-    public MemberResponse signUp(SignUpRequest request) {
+    public MemberResponse signUp(SignUpRequest request, Role role) {
         if (memberRepository.existsByLoginId(request.loginId())) {
             throw new BusinessException(ErrorCode.DUPLICATE_LOGIN_ID);
         }
@@ -37,7 +37,7 @@ public class MemberServiceImpl implements MemberService {
                 .address(request.address())
                 .loginId(request.loginId())
                 .password(passwordEncoder.encode(request.password()))
-                .role(request.role())
+                .role(role)
                 .build();
         try {
             return MemberResponse.from(memberRepository.saveAndFlush(member));

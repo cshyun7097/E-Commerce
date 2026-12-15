@@ -13,6 +13,7 @@ import study.seunghyun.ecommerce.domain.product.domain.Product;
 import study.seunghyun.ecommerce.domain.product.service.ProductAccess;
 import study.seunghyun.ecommerce.domain.review.domain.Review;
 import study.seunghyun.ecommerce.domain.review.dto.ReviewRequest;
+import study.seunghyun.ecommerce.domain.review.dto.ProductReviewResponse;
 import study.seunghyun.ecommerce.domain.review.dto.ReviewResponse;
 import study.seunghyun.ecommerce.domain.review.dto.ReviewUpdateRequest;
 import study.seunghyun.ecommerce.domain.review.repository.ReviewRepository;
@@ -87,9 +88,9 @@ public class ReviewServiceImpl implements ReviewService {
     // 판매중지 상품, 비활성 상점의 상품은 없는 상품으로 취급
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<ReviewResponse> getProductReviews(Long productId, Pageable pageable) {
+    public PageResponse<ProductReviewResponse> getProductReviews(Long productId, Pageable pageable) {
         productAccess.requireActiveProduct(productId);
-        return PageResponse.from(reviewRepository.findByProductId(productId, Paging.latestFirst(pageable)).map(ReviewResponse::from));
+        return PageResponse.from(reviewRepository.findByProductId(productId, Paging.latestFirst(pageable)).map(ProductReviewResponse::from));
     }
 
     // 판매자는 본인 상점 상품에 달린 리뷰만

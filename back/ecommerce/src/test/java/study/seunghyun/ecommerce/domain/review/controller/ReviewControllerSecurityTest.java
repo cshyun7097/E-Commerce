@@ -16,7 +16,6 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// /api/reviews/** 는 BUYER, /api/stores/** 는 SELLER, /api/products/** 는 로그인한 회원 누구나 (SecurityConfig)
 @WebMvcTest({ReviewController.class, ProductReviewController.class, StoreReviewController.class})
 @Import({SecurityConfig.class, GlobalExceptionHandler.class})
 class ReviewControllerSecurityTest {
@@ -42,7 +41,9 @@ class ReviewControllerSecurityTest {
     }
 
     @Test
-    void 로그인하지_않으면_401() throws Exception {
-        mvc.perform(get("/api/products/10/reviews")).andExpect(status().isUnauthorized());
+    void 비회원은_상품별_리뷰를_조회할_수_있다() throws Exception {
+        mvc.perform(get("/api/products/10/reviews")).andExpect(status().isOk());
+        mvc.perform(get("/api/reviews")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/stores/1/reviews")).andExpect(status().isUnauthorized());
     }
 }
