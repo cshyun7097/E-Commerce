@@ -11,6 +11,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import study.seunghyun.ecommerce.domain.member.domain.Role;
 import study.seunghyun.ecommerce.domain.member.repository.MemberRepository;
 import study.seunghyun.ecommerce.domain.member.repository.RefreshTokenRepository;
 import study.seunghyun.ecommerce.domain.member.service.AuthServiceImpl;
@@ -20,6 +21,8 @@ import study.seunghyun.ecommerce.global.JwtTokenProvider;
 import study.seunghyun.ecommerce.global.SecurityConfig;
 
 import static org.hamcrest.Matchers.notNullValue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -102,17 +105,31 @@ class MemberControllerSecurityTest {
     }
 
     @Test
+    void 비회원은_가입_경로로_구매자와_판매자를_선택한다() throws Exception {
+        String body = """
+                {"name":"홍길동","phoneNumber":"010-1234-5678","address":"서울",
+                 "loginId":"hong123","password":"password1"}
+                """;
+        mvc.perform(post("/api/members/signup/buyer").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/members/signup/seller").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+        verify(memberService).signUp(any(), eq(Role.BUYER));
+        verify(memberService).signUp(any(), eq(Role.SELLER));
+    }
+
+    @Test
     void 아이디는_영문_소문자와_숫자만_허용한다() throws Exception {
-        mvc.perform(post("/api/members/signup").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"홍길동\",\"phoneNumber\":\"010-1234-5678\",\"address\":\"서울\",\"loginId\":\"Hong123\",\"password\":\"password1\",\"role\":\"BUYER\"}"))
+        mvc.perform(post("/api/members/signup/buyer").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"홍길동\",\"phoneNumber\":\"010-1234-5678\",\"address\":\"서울\",\"loginId\":\"Hong123\",\"password\":\"password1\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("loginId: 아이디는 영문 소문자/숫자 4~20자여야 합니다."));
     }
 
     @Test
     void 입력값이_잘못되면_400과_필드별_메시지() throws Exception {
-        mvc.perform(post("/api/members/signup").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"홍길동\",\"phoneNumber\":\"123\",\"address\":\"서울\",\"loginId\":\"hong123\",\"password\":\"password1\",\"role\":\"BUYER\"}"))
+        mvc.perform(post("/api/members/signup/buyer").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"홍길동\",\"phoneNumber\":\"123\",\"address\":\"서울\",\"loginId\":\"hong123\",\"password\":\"password1\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
@@ -121,7 +138,7 @@ class MemberControllerSecurityTest {
 
     @Test
     void 잘못된_JSON은_400() throws Exception {
-        mvc.perform(post("/api/members/signup").contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"ADMIN\"}"))
+        mvc.perform(post("/api/members/signup/buyer").contentType(MediaType.APPLICATION_JSON).content("{"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"))

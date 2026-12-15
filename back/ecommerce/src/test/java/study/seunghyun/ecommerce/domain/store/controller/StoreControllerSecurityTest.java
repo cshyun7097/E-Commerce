@@ -50,7 +50,8 @@ class StoreControllerSecurityTest {
     }
 
     @Test
-    void 목록은_구매자와_판매자_모두_조회할_수_있다() throws Exception {
+    void 목록은_비회원도_조회할_수_있다() throws Exception {
+        mvc.perform(get("/api/stores")).andExpect(status().isOk());
         mvc.perform(get("/api/stores").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_BUYER"))))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/stores").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_SELLER"))))
@@ -62,7 +63,6 @@ class StoreControllerSecurityTest {
         mvc.perform(post("/api/stores").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
-        mvc.perform(get("/api/stores")).andExpect(status().isUnauthorized());
     }
 
     @Test

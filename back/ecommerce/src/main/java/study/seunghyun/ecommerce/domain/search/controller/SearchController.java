@@ -13,7 +13,6 @@ import study.seunghyun.ecommerce.domain.search.service.ProductSearchService;
 import study.seunghyun.ecommerce.global.ApiResponse;
 import study.seunghyun.ecommerce.global.PageResponse;
 
-// 로그인한 회원 누구나 (SecurityConfig anyRequest().authenticated())
 @RestController
 @RequestMapping("/api/search")
 @RequiredArgsConstructor

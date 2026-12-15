@@ -13,7 +13,6 @@ import study.seunghyun.ecommerce.domain.store.service.StoreService;
 import study.seunghyun.ecommerce.global.ApiResponse;
 import study.seunghyun.ecommerce.global.PageResponse;
 
-// 목록 조회(GET /api/stores)는 로그인한 회원 모두, 그 외 /api/stores/** 는 SELLER만 (SecurityConfig)
 @RestController
 @RequestMapping("/api/stores")
 @RequiredArgsConstructor

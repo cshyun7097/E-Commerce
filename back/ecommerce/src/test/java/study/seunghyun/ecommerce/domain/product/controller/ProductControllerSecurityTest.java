@@ -10,6 +10,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import study.seunghyun.ecommerce.domain.product.service.ProductService;
+import study.seunghyun.ecommerce.domain.search.controller.SearchController;
+import study.seunghyun.ecommerce.domain.search.service.ProductSearchService;
 import study.seunghyun.ecommerce.global.GlobalExceptionHandler;
 import study.seunghyun.ecommerce.global.SecurityConfig;
 
@@ -23,17 +25,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // /api/stores/** 규칙으로 상품 API도 SELLER 전용 (SecurityConfig)
-@WebMvcTest(ProductController.class)
+@WebMvcTest({ProductController.class, ProductPublicController.class, SearchController.class})
 @Import({SecurityConfig.class, GlobalExceptionHandler.class})
 class ProductControllerSecurityTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean ProductService productService;
+    @MockitoBean ProductSearchService productSearchService;
     @MockitoBean UserDetailsService userDetailsService;
 
     String body = "{\"name\":\"셔츠\",\"code\":\"SH-001\",\"description\":\"흰 셔츠\",\"price\":10000}";
 
     String updateBody = body.replace("}", ",\"version\":0}");
+
+    @Test
+    void 비회원은_상품_목록과_상세를_조회하고_검색할_수_있다() throws Exception {
+        mvc.perform(get("/api/products").param("storeId", "1")).andExpect(status().isOk());
+        mvc.perform(get("/api/products/10")).andExpect(status().isOk());
+        mvc.perform(get("/api/search/products").param("keyword", "셔츠")).andExpect(status().isOk());
+        mvc.perform(get("/api/stores/1/products")).andExpect(status().isUnauthorized());
+    }
 
     @Test
     void 판매자는_상품을_등록_수정_삭제할_수_있다() throws Exception {

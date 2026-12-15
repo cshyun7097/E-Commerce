@@ -10,7 +10,6 @@ import study.seunghyun.ecommerce.domain.product.service.ProductService;
 import study.seunghyun.ecommerce.global.ApiResponse;
 import study.seunghyun.ecommerce.global.PageResponse;
 
-// 구매자용 조회. 로그인한 회원(BUYER, SELLER) 누구나 활성 상점의 판매중 상품을 볼 수 있음
 @RestController
 @RequestMapping("/api/products")
 @RequiredArgsConstructor
